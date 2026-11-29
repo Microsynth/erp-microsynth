@@ -529,7 +529,8 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
                     transmit_sales_invoice(invoice)
 
             except Exception as err:
-                frappe.log_error(message="Cannot create collective invoice for customer {0}: \n{1}".format(c, err), title="invoicing.async_create_invoices")
+                msg = f"Cannot create collective invoice for customer {c}:\n {str(err)}\n{traceback.format_exc()}"
+                frappe.log_error(message=msg, title="invoicing.async_create_invoices")
     else:
         frappe.throw("Unknown mode '{0}' for async_create_invoices".format(mode))
 
