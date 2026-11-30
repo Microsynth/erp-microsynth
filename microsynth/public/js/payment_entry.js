@@ -191,8 +191,13 @@ function expense(frm) {
 }
 
 function quick_expense(frm) {
+    if (frm.is_new() || frm.is_dirty()) {
+        frappe.msgprint(__("Please save your unsaved changes first."));
+        return;
+    }
     frappe.call({
         'method':"microsynth.microsynth.utils.deduct_and_close",
+        'freeze': true,
         'args':{
             'payment_entry': frm.doc.name,
             'account': locals.account_matrix[frm.doc.company].expense,

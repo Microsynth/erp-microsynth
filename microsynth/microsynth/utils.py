@@ -2400,7 +2400,9 @@ def deduct_and_close(payment_entry, account, cost_center):
     """
     This function will deduct the unallocated amount to the provided account and submit the payment entry
     """
-    doc = frappe.get_doc("Payment Entry", payment_entry)
+    doc = frappe.get_doc("Payment Entry", payment_entry, for_update=True)
+    if doc.docstatus != 0:
+        frappe.throw("Only a draft Payment Entry can be deducted and closed.")
     if doc.payment_type == "Pay":
         if doc.source_exchange_rate != 1 and (not doc.references or len(doc.references) == 0):
             amount = doc.base_paid_amount;   # use full paid amount, with valuation
