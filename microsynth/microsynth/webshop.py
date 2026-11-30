@@ -8,6 +8,7 @@
 import frappe
 import json
 import base64
+from frappe.utils import validate_phone_number
 from frappe.desk.form.linked_with import get_linked_docs
 from microsynth.microsynth.utils import (
     get_customer,
@@ -232,8 +233,14 @@ def create_update_contact_doc(contact_data):
     # Phone
     phones = []
     if contact_data.get("phone_number"):
-        full_number = f"{contact_data.get('phone_country', '')} {contact_data.get('phone_number')}".strip()
-        phones.append({"phone": full_number, "is_primary_phone": 1})
+        full_number = f"{contact_data.get('phone_number')}".strip()
+        if validate_phone_number(full_number):
+            phones.append({"phone": full_number, "is_primary_phone": 1})
+        else:
+            frappe.log_error(
+                title="webshop.create_update_contact_doc",
+                message=f"Invalid phone number '{full_number}' for Contact '{person_id}'. Phone number was not appended."
+            )
     update_child_table(contact, "phone_nos", phones, match_keys=["phone", "is_primary_phone"])
 
     # Link to Customer
