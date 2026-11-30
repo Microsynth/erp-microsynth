@@ -37,7 +37,7 @@ def get_approvals(user):
         LEFT JOIN `tabPurchase Invoice Item` ON `tabPurchase Invoice Item`.`parent` = `tabPurchase Invoice`.`name`
         LEFT JOIN `tabSupplier` ON `tabSupplier`.`name` = `tabPurchase Invoice`.`supplier`
         WHERE `tabPurchase Invoice`.`docstatus` = 0
-            AND `tabToDo`.`owner` = "{user}"
+            AND `tabToDo`.`allocated_to` = "{user}"
             AND `tabToDo`.`reference_type` = "Purchase Invoice"
             AND `tabToDo`.`status` = "Open"
         GROUP BY `tabPurchase Invoice`.`name`
