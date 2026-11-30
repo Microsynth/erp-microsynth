@@ -4717,6 +4717,156 @@ def find_users_without_user_settings():
 #             print(f"There are still non-numeric characters in the phone number '{contact_doc.phone}' of Contact {contact_doc.name}. Please process manually.")
 
 
+def get_phone_validation_reason(number):
+    """Explain rejection by Frappe's phone format validator, not dialing validity."""
+    if not isinstance(number, str):
+        return f"Frappe validator requires text; got {type(number).__name__}"
+    stripped = number.strip()
+    causes = []
+    if not stripped:
+        causes.append("empty after trimming")
+    elif len(stripped) > 20:
+        causes.append(f"length {len(stripped)} exceeds 20 characters (including internal spaces)")
+    unsupported = sorted(set(stripped) - set("0123456789 +_-,.*#()"))
+    if unsupported:
+        characters = ", ".join(f"{character!r} (U+{ord(character):04X})" for character in unsupported)
+        causes.append(f"disallowed characters: {characters}")
+    return "Frappe validator: " + ("; ".join(causes) or "phone format pattern rejected the value")
+
+
+def clean_phone_number(number):
+    """Return (safe replacement, reason); never guess a prefix or discard digits."""
+    import re
+    from frappe.utils import validate_phone_number
+
+    if not isinstance(number, str):
+        return None, get_phone_validation_reason(number)
+    if validate_phone_number(number):
+        return number, "Already valid according to Frappe"
+    invalid_reason = get_phone_validation_reason(number)
+    if any(character in number for character in "()[]{}"):
+        return None, f"{invalid_reason}; Parentheses/brackets may contain optional digits or extensions"
+    if any(character in number for character in "/,;\n\r"):
+        return None, f"{invalid_reason}; Possible multiple numbers or an extension; do not concatenate"
+    if not re.fullmatch(r"[0-9+\s.\-]+", number):
+        return None, f"{invalid_reason}; Contains letters, extensions or unsupported characters"
+    cleaned = re.sub(r"[^\S ]", " ", number).strip()
+    digits = re.sub(r"[ .\-]", "", cleaned)
+    if not re.fullmatch(r"\+?[0-9]+", digits):
+        return None, f"{invalid_reason}; Expected digits with at most one leading plus sign"
+    if not validate_phone_number(cleaned):
+        return None, f"{invalid_reason}; Cannot fix formatting without joining digit groups; possible multiple numbers, duplicated prefix or extension"
+    return cleaned, f"{invalid_reason}; Replaced nonstandard whitespace with spaces; preserved digit groups and punctuation"
+
+
+def clean_all_phone_numbers(dry_run=True):
+    """
+    Audit Phone fields only on enabled Contacts linked to an enabled Customer.
+    Includes Contact fields and all their Contact Phone rows, not other DocTypes.
+    Valid numbers are unchanged. Ambiguous invalid numbers are reported for manual review.
+    Only nonstandard whitespace is normalized; digit groups are never joined to fit.
+    Uses direct database updates to avoid unrelated validations and hooks on legacy records.
+    Contact Phone updates also synchronize matching primary Contact phone/mobile caches.
+    Prints semicolon-delimited CSV.
+
+    bench execute microsynth.microsynth.migration.clean_all_phone_numbers --kwargs "{'dry_run': True}"
+    """
+    import csv
+    import sys
+    from frappe.utils import validate_phone_number
+
+    writer = csv.writer(sys.stdout, delimiter=";", quoting=csv.QUOTE_ALL, lineterminator="\n")
+    writer.writerow(["Status", "Contact", "Field", "Original Phone", "Cleaned Phone", "Reason"])
+    counts = dict(checked=0, invalid=0, cleanable=0, updated=0, manual=0, failed=0)
+    contacts = frappe.db.sql("""
+        SELECT DISTINCT `tabContact`.`name`
+        FROM `tabContact`
+        INNER JOIN `tabDynamic Link`
+            ON `tabDynamic Link`.`parent` = `tabContact`.`name`
+            AND `tabDynamic Link`.`parenttype` = 'Contact'
+            AND `tabDynamic Link`.`parentfield` = 'links'
+            AND `tabDynamic Link`.`link_doctype` = 'Customer'
+        INNER JOIN `tabCustomer`
+            ON `tabCustomer`.`name` = `tabDynamic Link`.`link_name`
+        WHERE `tabContact`.`status` != 'Disabled'
+            AND `tabCustomer`.`disabled` = 0
+        ORDER BY `tabContact`.`name`
+    """, as_dict=True)
+    contact_names = [contact["name"] for contact in contacts]
+    writer.writerow(["INFO", "", "", "", "",
+                     f"dry_run={dry_run}. Eligible Contacts={len(contact_names)}. Empty and valid fields are skipped."])
+    if not contact_names:
+        return counts
+    for doctype in ("Contact", "Contact Phone"):
+        meta = frappe.get_meta(doctype)
+        phone_fields = [field for field in meta.fields
+                        if field.fieldtype == "Data" and field.options == "Phone"]
+        if not phone_fields:
+            continue
+        fields = [field.fieldname for field in phone_fields]
+        try:
+            record_fields = ["name"] + fields
+            if meta.name == "Contact Phone":
+                record_fields += ["parent", "parenttype", "parentfield", "idx",
+                                  "is_primary_phone", "is_primary_mobile_no"]
+                filters = {"parent": ["in", contact_names], "parenttype": "Contact",
+                           "parentfield": "phone_nos"}
+            else:
+                filters = {"name": ["in", contact_names]}
+            records = frappe.get_all(meta.name, filters=filters, fields=record_fields, order_by="name")
+        except Exception as err:
+            counts["failed"] += 1
+            writer.writerow(["ERROR", "", "", "", "", f"Unable to audit {meta.name}: {err}"])
+            continue
+
+        for record in records:
+            for field in phone_fields:
+                original = record.get(field.fieldname)
+                if original in (None, ""):
+                    continue
+                counts["checked"] += 1
+                if isinstance(original, str) and validate_phone_number(original):
+                    continue
+                counts["invalid"] += 1
+                contact_name = record["parent"] if meta.istable else record["name"]
+                cleaned, reason = clean_phone_number(original)
+                if cleaned is None:
+                    counts["manual"] += 1
+                    writer.writerow(["MANUAL", contact_name, field.fieldname, original, "", reason])
+                    continue
+                counts["cleanable"] += 1
+                if dry_run:
+                    writer.writerow(["WOULD CLEAN", contact_name, field.fieldname, original, cleaned, reason])
+                    continue
+                frappe.db.savepoint("phone_cleanup")
+                try:
+                    current = frappe.db.get_value(meta.name, record["name"], field.fieldname)
+                    if current != original:
+                        counts["failed"] += 1
+                        writer.writerow(["WARNING", contact_name, field.fieldname, original, cleaned,
+                                         f"{reason}; Changed since audit to {current!r}; skipped. Rerun the audit."])
+                        continue
+                    frappe.db.set_value(meta.name, record["name"], field.fieldname, cleaned)
+                    if meta.name == "Contact Phone" and record.get("parenttype") == "Contact":
+                        for cache_field in ("phone", "mobile_no"):
+                            if record.get("is_primary_" + cache_field):
+                                cached = frappe.db.get_value("Contact", record["parent"], cache_field)
+                                if cached == original:
+                                    frappe.db.set_value("Contact", record["parent"], cache_field, cleaned)
+                    counts["updated"] += 1
+                    writer.writerow(["CLEAN", contact_name, field.fieldname, original, cleaned, reason])
+                except Exception as err:
+                    frappe.db.rollback(save_point="phone_cleanup")
+                    counts["failed"] += 1
+                    writer.writerow(["ERROR", contact_name, field.fieldname, original, cleaned,
+                                     f"{reason}; Update rolled back: {err}"])
+    if not dry_run:
+        frappe.db.commit()
+    writer.writerow(["SUMMARY", "", "", "", "",
+                     ", ".join(f"{key}={value}" for key, value in counts.items()) + f", dry_run={dry_run}"])
+    return counts
+
+
 def check_clean_docstatus_deviations():
     """
     This function will find and resolve deviations in child docstati (when the document has e.g. status 2, but the child node don't)
