@@ -4776,10 +4776,19 @@ def clean_all_phone_numbers(dry_run=True):
     from frappe.utils import validate_phone_number
 
     writer = csv.writer(sys.stdout, delimiter=";", quoting=csv.QUOTE_ALL, lineterminator="\n")
-    writer.writerow(["Status", "Contact", "Field", "Original Phone", "Cleaned Phone", "Reason"])
+    writer.writerow(["Status", "Contact", "Field", "Original Phone", "Cleaned Phone", "Reason",
+                     "Customer Status", "Contact Classification"])
+    contact_details = {}
+
+    def write_row(row):
+        contact = contact_details.get(row[1], {})
+        writer.writerow(row + [contact.get("customer_status") or "",
+                               contact.get("contact_classification") or ""])
+
     counts = dict(checked=0, invalid=0, cleanable=0, updated=0, manual=0, failed=0)
     contacts = frappe.db.sql("""
-        SELECT DISTINCT `tabContact`.`name`
+        SELECT DISTINCT `tabContact`.`name`, `tabContact`.`customer_status`,
+            `tabContact`.`contact_classification`
         FROM `tabContact`
         INNER JOIN `tabDynamic Link`
             ON `tabDynamic Link`.`parent` = `tabContact`.`name`
@@ -4792,8 +4801,9 @@ def clean_all_phone_numbers(dry_run=True):
             AND `tabCustomer`.`disabled` = 0
         ORDER BY `tabContact`.`name`
     """, as_dict=True)
+    contact_details = {contact["name"]: contact for contact in contacts}
     contact_names = [contact["name"] for contact in contacts]
-    writer.writerow(["INFO", "", "", "", "",
+    write_row(["INFO", "", "", "", "",
                      f"dry_run={dry_run}. Eligible Contacts={len(contact_names)}. Empty and valid fields are skipped."])
     if not contact_names:
         return counts
@@ -4816,7 +4826,7 @@ def clean_all_phone_numbers(dry_run=True):
             records = frappe.get_all(meta.name, filters=filters, fields=record_fields, order_by="name")
         except Exception as err:
             counts["failed"] += 1
-            writer.writerow(["ERROR", "", "", "", "", f"Unable to audit {meta.name}: {err}"])
+            write_row(["ERROR", "", "", "", "", f"Unable to audit {meta.name}: {err}"])
             continue
 
         for record in records:
@@ -4832,18 +4842,18 @@ def clean_all_phone_numbers(dry_run=True):
                 cleaned, reason = clean_phone_number(original)
                 if cleaned is None:
                     counts["manual"] += 1
-                    writer.writerow(["MANUAL", contact_name, field.fieldname, original, "", reason])
+                    write_row(["MANUAL", contact_name, field.fieldname, original, "", reason])
                     continue
                 counts["cleanable"] += 1
                 if dry_run:
-                    writer.writerow(["WOULD CLEAN", contact_name, field.fieldname, original, cleaned, reason])
+                    write_row(["WOULD CLEAN", contact_name, field.fieldname, original, cleaned, reason])
                     continue
                 frappe.db.savepoint("phone_cleanup")
                 try:
                     current = frappe.db.get_value(meta.name, record["name"], field.fieldname)
                     if current != original:
                         counts["failed"] += 1
-                        writer.writerow(["WARNING", contact_name, field.fieldname, original, cleaned,
+                        write_row(["WARNING", contact_name, field.fieldname, original, cleaned,
                                          f"{reason}; Changed since audit to {current!r}; skipped. Rerun the audit."])
                         continue
                     frappe.db.set_value(meta.name, record["name"], field.fieldname, cleaned)
@@ -4854,15 +4864,15 @@ def clean_all_phone_numbers(dry_run=True):
                                 if cached == original:
                                     frappe.db.set_value("Contact", record["parent"], cache_field, cleaned)
                     counts["updated"] += 1
-                    writer.writerow(["CLEAN", contact_name, field.fieldname, original, cleaned, reason])
+                    write_row(["CLEAN", contact_name, field.fieldname, original, cleaned, reason])
                 except Exception as err:
                     frappe.db.rollback(save_point="phone_cleanup")
                     counts["failed"] += 1
-                    writer.writerow(["ERROR", contact_name, field.fieldname, original, cleaned,
+                    write_row(["ERROR", contact_name, field.fieldname, original, cleaned,
                                      f"{reason}; Update rolled back: {err}"])
     if not dry_run:
         frappe.db.commit()
-    writer.writerow(["SUMMARY", "", "", "", "",
+    write_row(["SUMMARY", "", "", "", "",
                      ", ".join(f"{key}={value}" for key, value in counts.items()) + f", dry_run={dry_run}"])
     return counts
 

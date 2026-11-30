@@ -139,7 +139,8 @@ class TestPhoneCleanup(unittest.TestCase):
         field = SimpleNamespace(fieldtype="Data", options="Phone", fieldname="phone", label="Phone")
         self.frappe.get_meta.side_effect = lambda name: SimpleNamespace(
             name=name, fields=[field], istable=name == "Contact Phone")
-        self.frappe.db.sql.return_value = [{"name": "CONTACT-1"}]
+        self.frappe.db.sql.return_value = [{"name": "CONTACT-1", "customer_status": "Enabled",
+                            "contact_classification": "Buyer"}]
         original = "+41\t71\t1234567"
         record = dict(name="ROW-1", phone=original, parent="CONTACT-1", parenttype="Contact",
                       parentfield="phone_nos", idx=2, is_primary_phone=1, is_primary_mobile_no=1)
@@ -193,11 +194,28 @@ class TestPhoneCleanup(unittest.TestCase):
         record["phone"] = '00123; "456"\n789'
         result, output = self.run_audit()
         rows = list(csv.reader(io.StringIO(output), delimiter=";"))
-        self.assertTrue(all(len(row) == 6 for row in rows))
-        self.assertEqual(rows[0], ["Status", "Contact", "Field", "Original Phone", "Cleaned Phone", "Reason"])
+        self.assertTrue(all(len(row) == 8 for row in rows))
+        self.assertEqual(rows[0], ["Status", "Contact", "Field", "Original Phone", "Cleaned Phone", "Reason",
+                       "Customer Status", "Contact Classification"])
         manual = next(row for row in rows if row[0] == "MANUAL")
         self.assertEqual(manual[3], record["phone"])
         self.assertEqual(rows[-1][0], "SUMMARY")
+
+    def test_contact_details_are_included_for_parent_and_child_rows(self):
+        for doctype in ("Contact", "Contact Phone"):
+            with self.subTest(doctype=doctype):
+                record = self.configure_records(doctype)
+                if doctype == "Contact":
+                    record["name"] = "CONTACT-1"
+                result, output = self.run_audit()
+                rows = list(csv.DictReader(io.StringIO(output), delimiter=";"))
+                phone_row = next(row for row in rows if row["Original Phone"])
+                self.assertEqual(phone_row["Customer Status"], "Enabled")
+                self.assertEqual(phone_row["Contact Classification"], "Buyer")
+                for row in rows:
+                    if not row["Contact"]:
+                        self.assertEqual(row["Customer Status"], "")
+                        self.assertEqual(row["Contact Classification"], "")
 
     def test_failed_cache_update_rolls_back_child(self):
         self.configure_records()
@@ -261,6 +279,8 @@ class TestPhoneCleanup(unittest.TestCase):
                 ('OFF', 'Contact', 'links', 'Customer', 'ENABLED'),
                 ('DISABLED-CUSTOMER', 'Contact', 'links', 'Customer', 'DISABLED'),
                 ('WRONG-TYPE', 'Address', 'links', 'Customer', 'ENABLED');
+            ALTER TABLE `tabContact` ADD COLUMN customer_status TEXT;
+            ALTER TABLE `tabContact` ADD COLUMN contact_classification TEXT;
         """)
         self.frappe.db.sql.side_effect = lambda query, **kwargs: [
             {"name": row[0]} for row in connection.execute(query)]
