@@ -145,7 +145,8 @@ def get_data(filters):
         }
         inferred_doctype = prefix_to_doctype.get(prefix)
         if not inferred_doctype:
-            frappe.throw("Could not infer DocType from Document ID prefix.<br>Please enter a valid Document ID starting with QTN, SO, DN or SI followed by '-'.")
+            frappe.msgprint("Could not infer DocType from Document ID prefix.<br>Please enter a valid Document ID starting with QTN, SO, DN or SI followed by '-'.")
+            return []
         if inferred_doctype == "Sales Invoice":
             expand_sales_invoice = True
         filters["doctype"] = inferred_doctype

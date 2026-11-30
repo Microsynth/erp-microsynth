@@ -406,7 +406,7 @@ def get_data(filters):
                 `schedule_date`, `transaction_date`, `supplier` ASC
         """, filters, as_dict=True)
     else:
-        frappe.throw(_("Invalid mode"))
+        frappe.msgprint(_("Invalid mode"))
         return []
 
     for row in data:

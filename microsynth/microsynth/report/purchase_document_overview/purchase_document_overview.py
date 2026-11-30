@@ -231,7 +231,8 @@ def get_data(filters):
 
     doctype = prefix_map.get(prefix)
     if not doctype:
-        frappe.throw("Invalid Document ID prefix. Must start with IR-, MR-, PO-, PR-, PI- or PQTN-.")
+        frappe.msgprint("Invalid Document ID prefix. Must start with IR-, MR-, PO-, PR-, PI- or PQTN-.")
+        return []
 
     safe_fetch(doctype, filters["document_id"])
 

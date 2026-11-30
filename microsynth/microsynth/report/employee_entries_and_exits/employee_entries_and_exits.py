@@ -94,6 +94,12 @@ def get_data(filters):
 def execute(filters=None):
 	filters = filters or {}
 	columns = get_columns()
+	if not filters.get("company"):
+		frappe.msgprint(_("Filter Company is required."))
+		return columns, []
+	if not filters.get("from_date"):
+		frappe.msgprint(_("Filter From Date is required."))
+		return columns, []
 	data = get_data(filters)
 	return columns, data
 

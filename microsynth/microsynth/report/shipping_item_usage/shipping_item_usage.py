@@ -10,10 +10,13 @@ from microsynth.microsynth.shipping import SHIPPING_SERVICES
 
 def validate_filters(filters):
     if not filters.get("from_date"):
-        frappe.throw("From Date is required")
+        frappe.msgprint("From Date is required")
+        return False
 
     if filters.get("to_date") and filters.get("to_date") < filters.get("from_date"):
-        frappe.throw("To Date cannot be before From Date")
+        frappe.msgprint("To Date cannot be before From Date")
+        return False
+    return True
 
 
 def get_data(filters):
@@ -131,6 +134,7 @@ def get_data(filters):
 
 
 def execute(filters=None):
-    validate_filters(filters)
+    if not validate_filters(filters or {}):
+        return [], []
     columns, data = get_data(filters)
     return columns, data

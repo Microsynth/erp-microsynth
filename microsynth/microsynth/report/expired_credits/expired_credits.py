@@ -71,7 +71,8 @@ def get_data(filters):
 
     credit_item_code = frappe.get_value("Microsynth Settings", "Microsynth Settings", "credit_item")
     if not credit_item_code:
-        frappe.throw("Please define a credit item in the Microsynth Settings.")
+        frappe.msgprint("Please define a credit item in the Microsynth Settings.")
+        return []
 
     credit_accounts = [row.name for row in rows]
 

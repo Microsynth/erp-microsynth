@@ -40,18 +40,21 @@ def get_data(filters):
             from_barcode = filters.get('from_barcode')
             to_barcode = filters.get('to_barcode')
             if len(from_barcode) != len(to_barcode):
-                frappe.throw("From Barcode and To Barcode need to have the same length. Please use leading zeros if necessary.")
+                frappe.msgprint("From Barcode and To Barcode need to have the same length. Please use leading zeros if necessary.")
+                return []
             barcode_list = ','.join(f'"{i:0{len(to_barcode)}d}"' for i in range(int(from_barcode), int(to_barcode) + 1))
             conditions += f"AND `tabSample`.`sequencing_label_id` IN ({barcode_list})"
         else:
             from_prefix = ''.join([i for i in filters.get('from_barcode') if not i.isdigit()])
             to_prefix = ''.join([i for i in filters.get('to_barcode') if not i.isdigit()])
             if from_prefix != to_prefix:
-                frappe.throw("From Barcode and To Barcode need to have the same Prefix.")
+                frappe.msgprint("From Barcode and To Barcode need to have the same Prefix.")
+                return []
             from_barcode = re.sub("[^0-9]", "", filters.get('from_barcode'))
             to_barcode = re.sub("[^0-9]", "", filters.get('to_barcode'))
             if len(from_barcode) != len(to_barcode):
-                frappe.throw("From Barcode and To Barcode need to have the same length.")
+                frappe.msgprint("From Barcode and To Barcode need to have the same length.")
+                return []
             barcode_list = ','.join(f'"{to_prefix}{i:0{len(to_barcode)}d}"' for i in range(int(from_barcode), int(to_barcode) + 1))
             conditions += f"AND `tabSample`.`sequencing_label_id` IN ({barcode_list})"
     elif (filters.get('from_barcode') or filters.get('to_barcode')) and not conditions:

@@ -22,7 +22,8 @@ def execute(filters=None):
     currency = data[0]['currency']
     for d in data:
         if d['currency'] != currency:
-            frappe.throw("Currency differs for {0}: ".format(d['voucher_no']))
+            frappe.msgprint("Currency differs for {0}: ".format(d['voucher_no']))
+            return columns, []
 
     # extend columns
     new_columns = []
