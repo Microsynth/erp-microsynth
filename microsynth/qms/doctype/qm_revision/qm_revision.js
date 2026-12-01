@@ -86,8 +86,7 @@ function sign() {
                     "callback": function(response) {
                         if (response.message) {
                             // positive response: signature correct, open document
-                            window.open("/" 
-                                + frappe.utils.get_form_link(cur_frm.doc.document_type, cur_frm.doc.document_name)
+                            window.open(frappe.utils.get_form_link(cur_frm.doc.document_type, cur_frm.doc.document_name)
                                 /* + "?dt=" + (new Date()).getTime()*/, "_self");
                         }
                     }

@@ -237,7 +237,7 @@ function book_as_deposit(frm) {
         },
         "callback": function(response) {
             if (response.message) {
-                window.open("/" + frappe.utils.get_form_link("Journal Entry", response.message), "_blank");
+                window.open(frappe.utils.get_form_link("Journal Entry", response.message), "_blank");
             } else {
                 frappe.show_alert( __("Error: No Journal Entry created.") );
             }
