@@ -632,7 +632,7 @@ def check_submit_genetic_analysis_delivery_note(delivery_note, verbose=False):
         if time_between_insertion.days <= 7:
             if verbose:
                 print(f"Delivery Note '{delivery_note.name}' is not older than 7 days and was created on {delivery_note.creation}. Not going to submit it.")
-            frappe.log_error(message=f"Delivery Note '{delivery_note.name}' is not older than 7 days.", title="lab_reporting.check_submit_genetic_analysis_delivery_note")
+            #frappe.log_error(message=f"Delivery Note '{delivery_note.name}' is not older than 7 days.", title="lab_reporting.check_submit_genetic_analysis_delivery_note")
             return
 
         # Check that the Delivery Note does not contain a Sample with a Barcode Label associated with more than one Sample
