@@ -289,6 +289,17 @@
   },
   {
    "hidden": 0,
+   "is_query_report": 0,
+   "label": "Territory Sales Manager Mismatches",
+   "link_count": 0,
+   "link_to": "Territory Sales Manager Mismatches",
+   "link_type": "Report",
+   "onboard": 0,
+   "report_ref_doctype": "Customer",
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
    "is_query_report": 1,
    "label": "Promo Credit Monitoring",
    "link_count": 0,
@@ -318,8 +329,8 @@
    "type": "Link"
   }
  ],
- "modified": "2026-09-01 16:32:58.674519",
- "modified_by": "rolf.suter@microsynth.ch",
+ "modified": "2026-12-02 11:03:49.801533",
+ "modified_by": "jens.petermann@microsynth.ch",
  "module": "Microsynth",
  "name": "Sales",
  "number_cards": [],
