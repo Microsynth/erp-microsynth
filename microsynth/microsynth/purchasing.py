@@ -2324,6 +2324,22 @@ def _get_first_verified_supplier(item_code):
     return None
 
 
+def _build_stock_overview_material_request_comment(row, qty):
+    stock_uom = row.get("stock_uom") or "stock units"
+    return (
+        "Automatically created from Stock Overview. "
+        f"Stock usage in the last 3 months: {flt(row.get('stock_usage_3m')):g} {stock_uom}; "
+        f"safety stock: {flt(row.get('safety_stock')):g} {stock_uom}; "
+        f"lead-time demand ({flt(row.get('lead_time_days')):g} days, estimated from 3-month usage): {flt(row.get('lead_time_demand')):g} {stock_uom}. "
+        f"On hand (actual qty in stock): {flt(row.get('actual_qty')):g} {stock_uom}; "
+        f"already requested: {flt(row.get('requested_qty')):g} {stock_uom}; "
+        f"already ordered: {flt(row.get('ordered_qty')):g} {stock_uom}. "
+        f"Calculated need before minimum order quantity: {flt(row.get('calculated_need')):g} {stock_uom}; "
+        f"minimum order quantity: {flt(row.get('min_order_qty')):g} {stock_uom}. "
+        f"Requested quantity: {flt(qty):g} {stock_uom}."
+    )
+
+
 def _create_material_request_draft(item_code, qty, schedule_date, company, supplier, requested_by, comment):
     if not (item_code and qty and schedule_date and company and supplier):
         frappe.throw("Required parameters missing for Material Request draft creation")
@@ -2373,7 +2389,7 @@ def create_material_request_drafts_from_stock_overview(company="Microsynth AG", 
     Scope:
     - Only items present in "Oligo Modifier Stock"
     - Only items with at least one Verified Item Supplier
-    - Qty is always ceil(to_order)
+    - Qty is the rounded-up replenishment need, subject to Item minimum order quantity
     - One Material Request Draft per qualifying row
 
     Cron job example (execution weekly on Wednesday at 03:35):
@@ -2387,7 +2403,6 @@ def create_material_request_drafts_from_stock_overview(company="Microsynth AG", 
     from microsynth.microsynth.report.oligo_modifier_stock.oligo_modifier_stock import get_data as get_oligo_modifier_stock_data
 
     requested_by = "Administrator"
-    mr_comment = "Automatically created from Stock Overview"
     schedule_date = add_days(today(), required_by_days)
 
     previous_user = frappe.session.user
@@ -2432,7 +2447,8 @@ def create_material_request_drafts_from_stock_overview(company="Microsynth AG", 
                     "qty": qty,
                     "supplier": supplier,
                     "schedule_date": str(schedule_date),
-                    "company": company
+                    "company": company,
+                    "comment": _build_stock_overview_material_request_comment(row, qty)
                 })
                 continue
 
@@ -2443,7 +2459,7 @@ def create_material_request_drafts_from_stock_overview(company="Microsynth AG", 
                 company=company,
                 supplier=supplier,
                 requested_by=requested_by,
-                comment=mr_comment
+                comment=_build_stock_overview_material_request_comment(row, qty)
             )
             created.append({"material_request": mr_name, "item_code": item_code, "qty": qty, "supplier": supplier})
 

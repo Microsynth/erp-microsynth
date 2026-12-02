@@ -16,7 +16,8 @@ def get_columns():
         {"label": "Ordered Qty", "fieldname": "ordered_qty", "fieldtype": "Float", "precision": 2, "width": 110},
         {"label": "Safety Stock", "fieldname": "safety_stock", "fieldtype": "Float", "precision": 2, "width": 110},
         {"label": "Lead Time [d]", "fieldname": "lead_time_days", "fieldtype": "Int", "width": 120},
-        {"label": "Avg Consumption / month", "fieldname": "avg_consumption", "fieldtype": "Float", "precision": 2, "width": 200},
+        {"label": "Stock Usage (3m)", "fieldname": "stock_usage_3m", "fieldtype": "Float", "precision": 2, "width": 150},
+        {"label": "Min. Order Qty", "fieldname": "min_order_qty", "fieldtype": "Float", "precision": 2, "width": 120},
         {"label": "To Order (3 months)", "fieldname": "to_order", "fieldtype": "Float", "precision": 2, "width": 160}
     ]
 
@@ -100,16 +101,10 @@ def get_data(filters):
 
             IFNULL(`tabItem`.`safety_stock`, 0) AS `safety_stock`,
             IFNULL(`tabItem`.`lead_time_days`, 0) AS `lead_time_days`,
+            IFNULL(`tabItem`.`min_order_qty`, 0) AS `min_order_qty`,
 
             (
-                SELECT
-                    CASE
-                        WHEN COUNT(DISTINCT DATE(`tabStock Entry`.`posting_date`)) < 2 THEN 0
-                        ELSE
-                            SUM(ABS(`tabStock Entry Detail`.`qty`))
-                            / DATEDIFF(MAX(`tabStock Entry`.`posting_date`), MIN(`tabStock Entry`.`posting_date`))
-                            * 30
-                    END
+                SELECT IFNULL(SUM(ABS(`tabStock Entry Detail`.`transfer_qty`)), 0)
                 FROM `tabStock Entry Detail`
                 INNER JOIN `tabStock Entry`
                     ON `tabStock Entry`.`name` = `tabStock Entry Detail`.`parent`
@@ -117,9 +112,11 @@ def get_data(filters):
                     `tabStock Entry`.`docstatus` = 1
                     AND `tabStock Entry`.`stock_entry_type` = 'Material Issue'
                     AND IFNULL(`tabStock Entry`.`remarks`, '') NOT LIKE 'Stock correction via Correct Stock%%'
+                    AND `tabStock Entry`.`posting_date` >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+                    AND `tabStock Entry`.`posting_date` <= CURDATE()
                     AND `tabStock Entry Detail`.`item_code` = `tabItem`.`name`
                     AND `tabStock Entry Detail`.`s_warehouse` = `tabBin`.`warehouse`
-            ) AS `avg_consumption`
+            ) AS `stock_usage_3m`
 
         FROM `tabItem`
         INNER JOIN `tabBin` ON `tabBin`.`item_code` = `tabItem`.`name`
@@ -131,20 +128,21 @@ def get_data(filters):
 
     # Python-side "To Order" calculation
     for row in data:
-        avg_consumption = flt(row.avg_consumption)
+        stock_usage_3m = flt(row.stock_usage_3m)
         lead_time_days = flt(row.lead_time_days)
-        monthly_consumption = avg_consumption
-        daily_consumption = monthly_consumption / 30 if monthly_consumption else 0
-        demand_next_3_months = monthly_consumption * 3
+        daily_consumption = stock_usage_3m / 90
         demand_lead_time = daily_consumption * lead_time_days
-        required = demand_next_3_months + demand_lead_time + flt(row.safety_stock)
+        required = stock_usage_3m + demand_lead_time + flt(row.safety_stock)
 
         available = (
             flt(row.actual_qty)
             + flt(row.requested_qty)
             + flt(row.ordered_qty)
         )
-        row.to_order = max(required - available, 0)
+        row.calculated_need = max(required - available, 0)
+        min_order_qty = flt(row.min_order_qty)
+        row.to_order = max(row.calculated_need, min_order_qty) if row.calculated_need > 0 else 0
+        row.lead_time_demand = demand_lead_time
 
     data.sort(key=lambda row: (row.to_order, row.item_code), reverse=True)
 
