@@ -1773,6 +1773,37 @@ def create_invoices_from_orders(so_ids):
         create_si_from_so(so_id)
 
 
+class SalesInvoicePdfError(Exception):
+    pass
+
+
+def get_sales_invoice_email_attachments(sales_invoice):
+    invoice_file_name = f"{sales_invoice.name}.pdf"
+    try:
+        invoice_pdf = get_microsynth_zugferd_pdf(
+            sales_invoice.name,
+            format="Sales Invoice",
+            no_letterhead=False,
+        )
+        if not isinstance(invoice_pdf, (bytes, bytearray)) or not invoice_pdf.startswith(b"%PDF-"):
+            raise ValueError("The generated content is not a valid PDF.")
+    except Exception as err:
+        message = _("Unable to generate a valid PDF for Sales Invoice {0}. Transmission was cancelled.").format(
+            sales_invoice.name
+        )
+        frappe.log_error(message=f"{message}\n{err}", title="invoicing.transmit_sales_invoice")
+        raise SalesInvoicePdfError(message) from err
+
+    email_attachments = [{"fname": invoice_file_name, "fcontent": invoice_pdf}]
+    for attachment in get_attachments("Sales Invoice", sales_invoice.name):
+        if attachment.get("file_name") == invoice_file_name:
+            continue
+        if attachment.get("name"):
+            email_attachments.append({"fid": attachment["name"]})
+
+    return email_attachments
+
+
 @frappe.whitelist()
 def transmit_sales_invoice(sales_invoice_id):
     """
@@ -1894,12 +1925,7 @@ def transmit_sales_invoice(sales_invoice_id):
                 raw_footer = frappe.get_value("Letter Head", sales_invoice.company, "footer")
             footer = remove_link_tags(raw_footer)
 
-            create_pdf_attachment(sales_invoice.name)
-
-            attachments = get_attachments("Sales Invoice", sales_invoice.name)
-            fid = None
-            for a in attachments:
-                fid = a['name']
+            attachments = get_sales_invoice_email_attachments(sales_invoice)
             frappe.db.commit()
 
             # TODO: If there is the credit item on the sales invoice, remove " for the services provided" from the message.
@@ -1939,7 +1965,7 @@ Your administration team<br><br>{footer}"
                 message = message,
                 reference_doctype = "Sales Invoice",
                 reference_name = sales_invoice.name,
-                attachments = [{'fid': fid}]
+                attachments = attachments
             )
 
         elif mode == "Post":
@@ -2237,6 +2263,8 @@ Your administration team<br><br>{footer}"
         frappe.db.set_value("Sales Invoice", sales_invoice.name, "invoicing_method", mode, update_modified = False)
         frappe.db.commit()
 
+    except SalesInvoicePdfError as err:
+        frappe.throw(str(err))
     except Exception as err:
         email_template = frappe.get_doc("Email Template", "Unable to transmit Sales Invoice")
         rendered_subject = frappe.render_template(email_template.subject, {'sales_invoice_id': sales_invoice_id})
