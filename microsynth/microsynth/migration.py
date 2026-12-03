@@ -7559,3 +7559,41 @@ def set_open_document_sales_channels(verbose=False, dry_run=True):
         frappe.db.commit()
 
     print("Finished setting sales_channel on open documents.")
+
+
+def fix_sales_item_default_warehouses(try_run=True):
+    """
+    Correct warehouse companies on enabled sales items; preview by default.
+
+    bench execute microsynth.microsynth.migration.fix_sales_item_default_warehouses --kwargs "{'try_run': True}"
+    """
+    companies = frappe.get_all("Company", fields=["name", "abbr"])
+    company_abbr = {company.name: company.abbr for company in companies}
+    warehouses = frappe.get_all("Warehouse", fields=["name", "company"])
+    warehouse_company = {warehouse.name: warehouse.company for warehouse in warehouses}
+    defaults = frappe.db.sql("""
+        SELECT defaults.name, defaults.parent, defaults.company, defaults.default_warehouse
+        FROM `tabItem Default` defaults
+        INNER JOIN `tabItem` item ON item.name = defaults.parent
+        WHERE defaults.parenttype = 'Item' AND defaults.parentfield = 'item_defaults'
+            AND item.disabled = 0 AND item.is_sales_item = 1
+    """, as_dict=True)
+
+    changes = []
+    for default in defaults:
+        if default.company and warehouse_company.get(default.default_warehouse) == default.company:
+            continue
+        abbr = company_abbr.get(default.company)
+        if not abbr:
+            raise ValueError(f"No abbreviation found for company '{default.company}' (Item '{default.parent}')")
+        target_warehouse = f"Stores - {abbr}"
+        if warehouse_company.get(target_warehouse) != default.company:
+            raise ValueError(f"Warehouse '{target_warehouse}' is missing or does not belong to '{default.company}'")
+        changes.append((default, target_warehouse))
+
+    for default, target_warehouse in changes:
+        print(f"Item: {default.parent} | Company: {default.company} | "
+              f"Warehouse: {default.default_warehouse} -> {target_warehouse}")
+        if not try_run:
+            frappe.db.set_value("Item Default", default.name, "default_warehouse", target_warehouse)
+    print(f"Item Defaults {'to be fixed' if try_run else 'fixed'}: {len(changes)}")
