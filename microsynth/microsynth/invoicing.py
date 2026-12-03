@@ -21,7 +21,6 @@ except:         # factur-x before v3.0
 
 import frappe
 from frappe import _
-from frappe.model.naming import make_autoname
 from frappe.utils.pdf import get_pdf
 from frappe.utils.background_jobs import enqueue
 from frappe.utils import cint, get_url_to_form, flt, getdate
@@ -3083,9 +3082,6 @@ def change_customer_company(sales_invoice_name, new_customer, new_company):
     old_customer = doc.customer
     old_company = doc.company
 
-    if old_company != new_company and doc.get("amended_from"):
-        frappe.throw(_("The company cannot be changed on an amended Sales Invoice."))
-
     if old_customer == new_customer and old_company == new_company:
         return {
             "name": doc.name,
@@ -3116,9 +3112,6 @@ def change_customer_company(sales_invoice_name, new_customer, new_company):
     # Set new values
     doc.customer = new_customer
     doc.company = new_company
-    new_naming_series = None
-    if old_company != new_company:
-        new_naming_series = get_naming_series("Credit Note" if doc.is_return else "Sales Invoice", new_company)
 
     category = "Material" if doc.get('product_type') in ["Oligos", "Material"] else "Service"
     if doc.get('oligos') and len(doc.get('oligos')) > 0:
@@ -3155,14 +3148,6 @@ def change_customer_company(sales_invoice_name, new_customer, new_company):
         frappe.log_error(message=f"Contact Person {original_contact_person} was overwritten to {doc.contact_person} when changing customer/company for Sales Invoice {sales_invoice_name}. Restoring original contact person.", title="invoicing.change_customer_company")
         doc.contact_person = original_contact_person
         doc.save()
-
-    if old_company != new_company:
-        # Series is set-once in Sales Invoice; update it directly for this controlled company change.
-        doc.naming_series = new_naming_series
-        frappe.db.set_value("Sales Invoice", doc.name, "naming_series", new_naming_series)
-        new_name = make_autoname(new_naming_series + ".#####", doc=doc)
-        new_name = frappe.rename_doc("Sales Invoice", doc.name, new_name, force=True)
-        doc = frappe.get_doc("Sales Invoice", new_name)
 
     # Add comment (audit trail)
     doc.add_comment(

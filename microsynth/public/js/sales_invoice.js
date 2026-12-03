@@ -1143,11 +1143,7 @@ function change_customer_company(frm) {
                     'freeze_message': __('Updating...'),
                     'callback': function (r) {
                         if (!r.exc) {
-                            if (r.message && r.message.name && r.message.name !== frm.doc.name) {
-                                frappe.set_route('Form', 'Sales Invoice', r.message.name);
-                            } else {
-                                frm.reload_doc();
-                            }
+                            frm.reload_doc();
                         }
                     }
                 });
@@ -1176,7 +1172,7 @@ function change_customer_company(frm) {
     dialog.fields_dict.warning_html.$wrapper.html(`
         <div class="alert alert-warning">
             <strong>${__('Warning')}:</strong><br>
-            ${__('Changing the Customer and/or Company will remove all references to previous documents (Sales Orders, Delivery Notes). Changing the Company will change the document identifier. Do you want to continue?')}
+            ${__('Changing the Customer and/or Company will remove all references to previous documents (Sales Orders, Delivery Notes). Do you want to continue?')}
         </div>
     `);
 
