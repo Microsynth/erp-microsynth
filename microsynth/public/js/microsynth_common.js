@@ -59,6 +59,24 @@ function sleep(milliseconds) {
    return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
 
+function hide_quotation_create_buttons_on_customer_dashboards() {
+    const form_dashboard = frappe.ui?.form?.Dashboard;
+    if (!form_dashboard || form_dashboard.prototype.microsynth_quotation_button_patched) {
+        return;
+    }
+    const after_refresh = form_dashboard.prototype.after_refresh;
+    form_dashboard.prototype.after_refresh = function () {
+        after_refresh.call(this);
+        if (["Contact", "Customer"].includes(this.frm.doctype)) {
+            this.links_area.body
+                .find('.btn-new[data-doctype="Quotation"]')
+                .addClass("hidden");
+        }
+    };
+    form_dashboard.prototype.microsynth_quotation_button_patched = true;
+}
+hide_quotation_create_buttons_on_customer_dashboards();
+
 // hide chart buttons on reports
 function hide_chart_buttons() {
     setTimeout(function() {
