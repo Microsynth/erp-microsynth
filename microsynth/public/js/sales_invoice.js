@@ -164,6 +164,7 @@ frappe.ui.form.on('Sales Invoice', {
         if (frm.doc.__islocal) {
             setTimeout(function () {
                 check_prevdoc_rates(cur_frm);
+                set_naming_series(frm);             // delayed after refresh set naming series to compensate for missing company change trigger when Sales Invoice form was open before
             }, time_out);
         }
         // Clear Customer Credits on this invoice if it has just been duplicated from another invoice
@@ -312,6 +313,10 @@ frappe.ui.form.on('Sales Invoice', {
         // block Product Type NGS
         if (frm.doc.product_type === "NGS") {
             frappe.throw(__("Product Type NGS is deprecated. Please use Genetic Analysis instead."))
+        }
+        // assure valid naming series
+        if (frm.doc.__islocal) {
+            set_naming_series(frm); 
         }
     },
     before_submit: function(frm) {
