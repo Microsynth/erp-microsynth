@@ -11,6 +11,7 @@ def execute(filters=None):
 
     # raw data
     args = {
+        "account_type": "Receivable",
         "party_type": "Customer",
         "naming_by": ["Selling Settings", "cust_master_name"],
     }
