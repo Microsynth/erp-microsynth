@@ -96,7 +96,8 @@ def get_data(filters):
         item_request_conditions += " AND IFNULL(`tabItem Request`.`item_name`, '') LIKE CONCAT('%%', %(item_name)s, '%%')"
     if filters and filters.get("item_code"):
         conditions += " AND `tabMaterial Request Item`.`item_code` = %(item_code)s"
-        item_request_conditions += " AND IFNULL(`tabItem Request`.`material`, '') = %(item_code)s"
+        # Item Requests are not linked to an Item until they are converted.
+        item_request_conditions += " AND 1 = 0"
     if filters and filters.get("purchase_order"):
         conditions += """
             AND EXISTS (
