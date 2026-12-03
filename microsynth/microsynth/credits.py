@@ -828,14 +828,18 @@ def report_credit_balance_diff():
 
 
 @frappe.whitelist()
-def get_available_credit_accounts(company, currency, customer, product_types=None, account_type=None):
+def get_available_credit_accounts(company, currency, customer=None, product_types=None, account_type=None):
     """
     Returns active, non-expired Credit Accounts for the given company, currency, and customer.
+    Returns an empty list if no customer has been selected yet.
     If product_types is provided, it filters by them.
     If a Credit Account has no Product Types, it is returned even when product_types is given.
 
     bench execute microsynth.microsynth.credits.get_available_credit_accounts --kwargs "{'company': 'Microsynth Austria GmbH', 'currency': 'EUR', 'customer': '840931', 'product_types': ['Oligos', 'Project']}"
     """
+    if not customer:
+        return []
+
     today = nowdate()
     if product_types:
         if isinstance(product_types, str):
