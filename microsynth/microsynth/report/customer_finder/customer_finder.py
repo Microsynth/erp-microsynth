@@ -45,6 +45,7 @@ def get_data(filters):
         filters = dict(filters)
 
     criteria = ""
+    criteria_values = {}
 
     hasFilters = False
 
@@ -54,75 +55,93 @@ def get_data(filters):
         hasFilters = True
 
     if 'contact_name' in filters:
-        criteria += """ AND `tabContact`.`name` LIKE '%{0}%' """.format(filters['contact_name'])
+        criteria += """ AND `tabContact`.`name` LIKE %(contact_name)s """
+        criteria_values['contact_name'] = "%{}%".format(filters['contact_name'])
         hasFilters = True
 
     if 'contact_full_name' in filters:
-        criteria += """ AND `tabContact`.`full_name` LIKE '%{0}%' """.format(filters['contact_full_name'])
+        criteria += """ AND `tabContact`.`full_name` LIKE %(contact_full_name)s """
+        criteria_values['contact_full_name'] = "%{}%".format(filters['contact_full_name'])
         hasFilters = True
 
     if 'contact_email' in filters:
-        criteria += """ AND `tabContact`.`email_id` LIKE '%{0}%' """.format(filters['contact_email'])
+        criteria += """ AND `tabContact`.`email_id` LIKE %(contact_email)s """
+        criteria_values['contact_email'] = "%{}%".format(filters['contact_email'])
         hasFilters = True
 
     if 'customer' in filters:
-        criteria += """ AND `tabCustomer`.`customer_name` LIKE '%{0}%' """.format(filters['customer'])
+        criteria += """ AND `tabCustomer`.`customer_name` LIKE %(customer)s """
+        criteria_values['customer'] = "%{}%".format(filters['customer'])
         hasFilters = True
 
     if 'customer_id' in filters:
-        criteria += """ AND `tabCustomer`.`name` = '{0}' """.format(filters['customer_id'])
+        criteria += """ AND `tabCustomer`.`name` = %(customer_id)s """
+        criteria_values['customer_id'] = filters['customer_id']
         hasFilters = True
 
     if 'contact_institute' in filters:
-        criteria += """ AND `tabContact`.`institute` LIKE '%{0}%' """.format(filters['contact_institute'])
+        criteria += """ AND `tabContact`.`institute` LIKE %(contact_institute)s """
+        criteria_values['contact_institute'] = "%{}%".format(filters['contact_institute'])
         hasFilters = True
 
     if 'contact_institute_key' in filters:
-        criteria += """ AND `tabContact`.`institute_key` LIKE '%{0}%' """.format(filters['contact_institute_key'])
+        criteria += """ AND `tabContact`.`institute_key` LIKE %(contact_institute_key)s """
+        criteria_values['contact_institute_key'] = "%{}%".format(filters['contact_institute_key'])
         hasFilters = True
 
     if 'contact_department' in filters:
-        criteria += """ AND `tabContact`.`department` LIKE '%{0}%' """.format(filters['contact_department'])
+        criteria += """ AND `tabContact`.`department` LIKE %(contact_department)s """
+        criteria_values['contact_department'] = "%{}%".format(filters['contact_department'])
         hasFilters = True
 
     if 'contact_group_leader' in filters:
-        criteria += """ AND `tabContact`.`group_leader` LIKE '%{0}%' """.format(filters['contact_group_leader'])
+        criteria += """ AND `tabContact`.`group_leader` LIKE %(contact_group_leader)s """
+        criteria_values['contact_group_leader'] = "%{}%".format(filters['contact_group_leader'])
         hasFilters = True
 
     if 'address_country' in filters:
-        criteria += """ AND `tabAddress`.`country` LIKE '%{0}%' """.format(filters['address_country'])
+        criteria += """ AND `tabAddress`.`country` LIKE %(address_country)s """
+        criteria_values['address_country'] = "%{}%".format(filters['address_country'])
         hasFilters = True
 
     if 'address_city' in filters:
-        criteria += """ AND `tabAddress`.`city` LIKE '%{0}%' """.format(filters['address_city'])
+        criteria += """ AND `tabAddress`.`city` LIKE %(address_city)s """
+        criteria_values['address_city'] = "%{}%".format(filters['address_city'])
         hasFilters = True
 
     if 'address_street' in filters:
-        criteria += """ AND `tabAddress`.`address_line1` LIKE '%{0}%' """.format(filters['address_street'])
+        criteria += """ AND `tabAddress`.`address_line1` LIKE %(address_street)s """
+        criteria_values['address_street'] = "%{}%".format(filters['address_street'])
         hasFilters = True
 
     if 'price_list' in filters:
-        criteria += """ AND `tabCustomer`.`default_price_list` LIKE '%{0}%' """.format(filters['price_list'])
+        criteria += """ AND `tabCustomer`.`default_price_list` LIKE %(price_list)s """
+        criteria_values['price_list'] = "%{}%".format(filters['price_list'])
         hasFilters = True
 
     if 'tax_id' in filters:
-        criteria += """ AND `tabCustomer`.`tax_id` LIKE '%{0}%' """.format(filters['tax_id'])
+        criteria += """ AND `tabCustomer`.`tax_id` LIKE %(tax_id)s """
+        criteria_values['tax_id'] = "%{}%".format(filters['tax_id'])
         hasFilters = True
 
     if 'account_manager' in filters:
-        criteria += """ AND `tabCustomer`.`account_manager` LIKE '%{0}%' """.format(filters['account_manager'])
+        criteria += """ AND `tabCustomer`.`account_manager` LIKE %(account_manager)s """
+        criteria_values['account_manager'] = "%{}%".format(filters['account_manager'])
         hasFilters = True
 
     if 'contact_status' in filters and filters['contact_status']:
-        criteria += """ AND `tabContact`.`status` = '{0}' """.format(filters['contact_status'])
+        criteria += """ AND `tabContact`.`status` = %(contact_status)s """
+        criteria_values['contact_status'] = filters['contact_status']
         hasFilters = True
 
     if 'contact_classification' in filters and filters['contact_classification']:
-        criteria += """ AND `tabContact`.`contact_classification` = '{0}' """.format(filters['contact_classification'])
+        criteria += """ AND `tabContact`.`contact_classification` = %(contact_classification)s """
+        criteria_values['contact_classification'] = filters['contact_classification']
         hasFilters = True
 
     if 'customer_status' in filters and filters['customer_status']:
-        criteria += """ AND `tabContact`.`customer_status` = '{0}' """.format(filters['customer_status'])
+        criteria += """ AND `tabContact`.`customer_status` = %(customer_status)s """
+        criteria_values['customer_status'] = filters['customer_status']
         hasFilters = True
 
     data = []
@@ -161,7 +180,7 @@ def get_data(filters):
             ORDER BY `tabCustomer`.`name` ASC;
         """.format(criteria=criteria)
 
-        fetched_data = frappe.db.sql(sql_query, as_dict = True)
+        fetched_data = frappe.db.sql(sql_query, criteria_values, as_dict = True)
 
         for d in fetched_data:
             entry = {
