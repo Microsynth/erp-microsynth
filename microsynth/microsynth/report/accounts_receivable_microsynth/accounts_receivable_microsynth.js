@@ -1,4 +1,4 @@
-// Copyright (c) 2023-2024, Microsynth, libracore and contributors and contributors
+// Copyright (c) 2023-2026, Microsynth, libracore and contributors and contributors
 // For license information, please see license.txt
 /* eslint-disable */
 
@@ -190,7 +190,7 @@ frappe.query_reports["Accounts Receivable Microsynth"] = {
             "hidden": 1
         },
         {
-            "fieldname":"account",
+            "fieldname":"party_account",
             "label": __("Account"),
             "fieldtype": "Link",
             "options": "Account",
@@ -206,12 +206,3 @@ frappe.query_reports["Accounts Receivable Microsynth"] = {
         }
     ]
 }
-
-erpnext.dimension_filters.forEach((dimension) => {
-    frappe.query_reports["Accounts Receivable Microsynth"].filters.splice(9, 0 ,{
-        "fieldname": dimension["fieldname"],
-        "label": __(dimension["label"]),
-        "fieldtype": "Link",
-        "options": dimension["document_type"]
-    });
-});

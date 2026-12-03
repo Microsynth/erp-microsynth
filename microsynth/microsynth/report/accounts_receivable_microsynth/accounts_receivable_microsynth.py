@@ -1,4 +1,4 @@
-# Copyright (c) 2023-2024, Microsynth, libracore and contributors and contributors
+# Copyright (c) 2023-2026, Microsynth, libracore and contributors and contributors
 # For license information, please see license.txt
 
 from __future__ import unicode_literals
@@ -22,7 +22,7 @@ def execute(filters=None):
 
     currency = data[0]['currency']
     for d in data:
-        if d['currency'] != currency:
+        if d.get('currency') and d['currency'] != currency:
             frappe.msgprint("Currency differs for {0}: ".format(d['voucher_no']))
             return columns, []
 
@@ -94,7 +94,7 @@ def execute(filters=None):
         'doc_currency': None
     }
 
-    doc_currency = frappe.get_value("Account", filters.get("account"), 'account_currency') if filters.get("account") else None
+    doc_currency = frappe.get_value("Account", filters.get("party_account"), 'account_currency') if filters.get("party_account") else None
 
     for d in data:
         if d['ext_customer'] and d['ext_customer'] not in external_debtors:
@@ -104,10 +104,10 @@ def execute(filters=None):
             individual_customers.append(d['party'])
 
         # in case of specific account, collect document outstanding amount
-        if filters.get("account") and d.get("voucher_no"):
+        if filters.get("party_account") and d.get("voucher_no"):
             d['doc_outstanding'] = get_foreign_currency_outstanding(
                 docname=d.get("voucher_no"),
-                account=filters.get("account"),
+                account=filters.get("party_account"),
                 date=filters.get("report_date"),
                 party=d["party"]
             )
