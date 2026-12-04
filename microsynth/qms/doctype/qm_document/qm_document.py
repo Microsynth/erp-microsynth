@@ -409,8 +409,8 @@ def invalidate_document(qm_document):
             recipients = qm_document.created_by,
             sender = 'erp@microsynth.ch',
             sender_full_name = 'Microsynth ERP',
-            subject = f"Invalidated {qm_document.name}",
-            content = f"Your QM Document {url_string} ({qm_document.title}) has been set to Invalid.",
+            subject = f"INFO: Invalidated {qm_document.name}",
+            content = f"Your QM Document {url_string} ({qm_document.title}) has been set to Invalid.\n\nNo action is required on your part.",
             send_email = True
             )
     # force cancel all QM Training Record Drafts
