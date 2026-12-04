@@ -1772,6 +1772,57 @@ def create_invoices_from_orders(so_ids):
         create_si_from_so(so_id)
 
 
+class SalesInvoicePdfError(Exception):
+    pass
+
+
+def get_sales_invoice_email_attachments(sales_invoice):
+    invoice_file_name = f"{sales_invoice.name}.pdf"
+    try:
+        attachments = get_attachments("Sales Invoice", sales_invoice.name)
+    except Exception as err:
+        message = _(f"Unable to check attachments for Sales Invoice {sales_invoice.name}. Transmission was cancelled.")
+        frappe.log_error(message=f"{message}\n{err}", title="invoicing.transmit_sales_invoice")
+        raise SalesInvoicePdfError(message) from err
+
+    def get_valid_invoice_file(files):
+        for attachment in files:
+            if attachment.get("file_name") != invoice_file_name or not attachment.get("name"):
+                continue
+            try:
+                file_doc = frappe.get_doc("File", attachment["name"])
+                content = file_doc.get_content()
+                if isinstance(content, (bytes, bytearray)) and content.startswith(b"%PDF-"):
+                    return attachment
+            except Exception:
+                continue
+        return None
+
+    valid_invoice_file = get_valid_invoice_file(attachments)
+    if not valid_invoice_file:
+        try:
+            create_pdf_attachment(sales_invoice.name)
+            attachments = get_attachments("Sales Invoice", sales_invoice.name)
+            valid_invoice_file = get_valid_invoice_file(attachments)
+        except Exception as err:
+            message = _(f"Unable to generate a valid PDF for Sales Invoice {sales_invoice.name}. Transmission was cancelled.")
+            frappe.log_error(message=f"{message}\n{err}", title="invoicing.transmit_sales_invoice")
+            raise SalesInvoicePdfError(message) from err
+
+    if not valid_invoice_file:
+        message = _(f"Unable to find or generate the invoice PDF {invoice_file_name}. Transmission was cancelled.")
+        frappe.log_error(message=message, title="invoicing.transmit_sales_invoice")
+        raise SalesInvoicePdfError(message)
+
+    email_attachments = [{"fid": valid_invoice_file["name"]}]
+    for attachment in attachments:
+        if attachment.get("name") == valid_invoice_file["name"] or attachment.get("file_name") == invoice_file_name:
+            continue
+        if attachment.get("name"):
+            email_attachments.append({"fid": attachment["name"]})
+    return email_attachments
+
+
 @frappe.whitelist()
 def transmit_sales_invoice(sales_invoice_id):
     """
@@ -1893,12 +1944,7 @@ def transmit_sales_invoice(sales_invoice_id):
                 raw_footer = frappe.get_value("Letter Head", sales_invoice.company, "footer")
             footer = remove_link_tags(raw_footer)
 
-            create_pdf_attachment(sales_invoice.name)
-
-            attachments = get_attachments("Sales Invoice", sales_invoice.name)
-            fid = None
-            for a in attachments:
-                fid = a['name']
+            attachments = get_sales_invoice_email_attachments(sales_invoice)
             frappe.db.commit()
 
             # TODO: If there is the credit item on the sales invoice, remove " for the services provided" from the message.
@@ -1938,7 +1984,7 @@ Your administration team<br><br>{footer}"
                 message = message,
                 reference_doctype = "Sales Invoice",
                 reference_name = sales_invoice.name,
-                attachments = [{'fid': fid}]
+                attachments = attachments
             )
 
         elif mode == "Post":
@@ -2236,6 +2282,8 @@ Your administration team<br><br>{footer}"
         frappe.db.set_value("Sales Invoice", sales_invoice.name, "invoicing_method", mode, update_modified = False)
         frappe.db.commit()
 
+    except SalesInvoicePdfError as err:
+        frappe.throw(str(err))
     except Exception as err:
         email_template = frappe.get_doc("Email Template", "Unable to transmit Sales Invoice")
         rendered_subject = frappe.render_template(email_template.subject, {'sales_invoice_id': sales_invoice_id})
