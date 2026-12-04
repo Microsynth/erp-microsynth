@@ -87,7 +87,9 @@ def create_pi_from_si(sales_invoice):
         'project': si.project,
         'cost_center': pi_cost_center,
         'currency': si.currency,
+        'apply_discount_on': si.apply_discount_on,
         'additional_discount_percentage': si.additional_discount_percentage,
+        'discount_amount': si.discount_amount,
         'taxes_and_charges': pi_tax_template,
         'disable_rounded_total': 1
     })
