@@ -57,6 +57,9 @@ def get_data(filters):
             if len(from_barcode) != len(to_barcode):
                 frappe.msgprint("From Barcode and To Barcode need to have the same length. Please use leading zeros if necessary.")
                 return []
+            if int(from_barcode) > int(to_barcode):
+                frappe.msgprint("From Barcode must be less than or equal to To Barcode.")
+                return []
             barcode_list = ','.join(f'"{i:0{len(to_barcode)}d}"' for i in range(int(from_barcode), int(to_barcode) + 1))
             conditions += f" AND `tabSequencing Label`.`label_id` IN ({barcode_list}) "
             #conditions += f"AND `tabSequencing Label`.`label_id` BETWEEN '{filters.get('from_barcode')}' AND '{filters.get('to_barcode')}'"  # leads to false positive search results
@@ -70,6 +73,9 @@ def get_data(filters):
             to_barcode = re.sub("[^0-9]", "", to_barcode)
             if len(from_barcode) != len(to_barcode):
                 frappe.msgprint("From Barcode and To Barcode need to have the same length.")
+                return []
+            if int(from_barcode) > int(to_barcode):
+                frappe.msgprint("From Barcode must be less than or equal to To Barcode.")
                 return []
             barcode_list = ','.join(f'"{to_prefix}{i:0{len(to_barcode)}d}"' for i in range(int(from_barcode), int(to_barcode) + 1))
             conditions += f" AND `tabSequencing Label`.`label_id` IN ({barcode_list}) "

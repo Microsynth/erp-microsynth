@@ -46,6 +46,18 @@ class TestReportValidationMessages(unittest.TestCase):
                         self.assertEqual(report({'from_barcode': first, 'to_barcode': last}), [])
                         message.assert_called_once()
 
+    def test_reversed_label_manager_barcode_range(self):
+        for filters in (
+            {'from_barcode': '30650129', 'to_barcode': '30292820'},
+            {'from_barcode': 'AB123', 'to_barcode': 'AB120'},
+        ):
+            with self.subTest(filters=filters):
+                database = Mock()
+                with patch.object(frappe.local, 'db', database, create=True), patch('frappe.msgprint') as message:
+                    self.assertEqual(label_manager_data(filters), [])
+                    message.assert_called_once()
+                    database.sql.assert_not_called()
+
     def test_invalid_campaign_filters(self):
         campaign = next(iter(PROMO_CAMPAIGNS))
         for filters in ({}, {'promo_campaign': 'unknown'}, {'promo_campaign': campaign}):
