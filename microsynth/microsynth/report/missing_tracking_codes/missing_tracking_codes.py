@@ -9,18 +9,18 @@ from microsynth.microsynth.shipping import get_shipping_items_with_tracking
 
 def get_columns(filters):
     return [
-        {"label": _("Sales Order"), "fieldname": "sales_order", "fieldtype": "Link", "options": "Sales Order", "width": 125 },
+        {"label": _("Sales Order"), "fieldname": "sales_order", "fieldtype": "Link", "options": "Sales Order", "width": 170 },
         {"label": _("Order Status"), "fieldname": "so_status", "fieldtype": "Data", "width": 110 },
-        {"label": _("Web Order ID"), "fieldname": "web_order_id_html", "fieldtype": "Data", "width": 90 },
-        {"label": _("Date"), "fieldname": "transaction_date", "fieldtype": "Date", "width": 80 },
-        {"label": _("Customer"), "fieldname": "customer", "fieldtype": "Link", "options": "Customer", "width": 80 },
-        {"label": _("Customer Name"), "fieldname": "customer_name", "fieldtype": "Data", "width": 225 },
+        {"label": _("Web Order ID"), "fieldname": "web_order_id_html", "fieldtype": "Data", "width": 85 },
+        {"label": _("Date"), "fieldname": "transaction_date", "fieldtype": "Date", "width": 100 },
+        {"label": _("Customer"), "fieldname": "customer", "fieldtype": "Link", "options": "Customer", "width": 95 },
+        {"label": _("Customer Name"), "fieldname": "customer_name", "fieldtype": "Data", "width": 200 },
         {"label": _("Product Type"), "fieldname": "product_type", "fieldtype": "Data", "width": 95 },
-        {"label": _("Net Total"), "fieldname": "net_total", "fieldtype": "Currency", "options": "currency", "width": 100},
-        {"label": _("Shipping Item"), "fieldname": "item_code", "fieldtype": "Link", "options": "Item", "width": 370, "align": "left" },
+        {"label": _("Net Total"), "fieldname": "net_total", "fieldtype": "Currency", "options": "currency", "width": 110},
+        {"label": _("Shipping Item"), "fieldname": "item_code", "fieldtype": "Link", "options": "Item", "width": 330, "align": "left" },
         #{"label": _("Shipping Item Name"), "fieldname": "item_name", "fieldtype": "Data", "width": 170 },
-        {"label": _("Shipping Label printed"), "fieldname": "label_printed_on", "fieldtype": "Date", "width": 145 },
-        {"label": _("Delivery Note"), "fieldname": "delivery_note", "fieldtype": "Link", "options": "Delivery Note", "width": 125 },
+        {"label": _("Shipping Label printed"), "fieldname": "label_printed_on", "fieldtype": "Date", "width": 100 },
+        {"label": _("Delivery Note"), "fieldname": "delivery_note", "fieldtype": "Link", "options": "Delivery Note", "width": 170 },
         {"label": _("DN Status"), "fieldname": "dn_status", "fieldtype": "Data", "width": 80 }
     ]
 
