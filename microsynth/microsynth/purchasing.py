@@ -134,7 +134,7 @@ def create_pi_from_si(sales_invoice):
             'is_private': file_record.is_private
         })
         new_file.insert(ignore_permissions=True)
-    new_pi.save()
+    # new_pi.save()
     return new_pi
 
 
