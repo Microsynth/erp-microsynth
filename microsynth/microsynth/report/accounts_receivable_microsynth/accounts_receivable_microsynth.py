@@ -71,7 +71,7 @@ def execute(filters=None):
     sorted_columns.append({
         'fieldtype': 'Currency',
         'fieldname': 'doc_outstanding',
-        'label': "Outstanding",
+        'label': "Outstanding in Document Currency",
         'options': "doc_currency",
         'width': 120
     })
