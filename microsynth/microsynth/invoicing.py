@@ -2289,8 +2289,8 @@ Your administration team<br><br>{footer}"
         rendered_subject = frappe.render_template(email_template.subject, {'sales_invoice_id': sales_invoice_id})
         rendered_content = frappe.render_template(email_template.response, {'sales_invoice_id': sales_invoice_id, 'err': err})
         send_email_from_template(email_template, rendered_content, rendered_subject)
-        #frappe.log_error(message=f"Cannot transmit sales invoice {sales_invoice_id}:\n{err}\n{traceback.format_exc()}\n\n{rendered_content}",
-        #                 title="invoicing.transmit_sales_invoice")
+        frappe.log_error(message=f"Cannot transmit sales invoice {sales_invoice_id}:\n{err}\n{traceback.format_exc()}\n\n{rendered_content}",
+                         title="invoicing.transmit_sales_invoice")
     return
 
 
