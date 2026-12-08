@@ -1563,10 +1563,7 @@ def place_order(content, client="webshop"):
         for i in so_doc.items:
             i.delivered_by_supplier = 1
             i.supplier = supplier
-    if not so_doc.items or all(i.qty == 0 for i in so_doc.items):
-        err = f"No items on Sales Order before inserting.\n\n{content=}"
-        frappe.log_error(title="webshop.place_order", message=err)
-        return {'success': False, 'internal_message': err, 'message': 'Failed to create Sales Order', 'reference': None}
+
     # save
     try:
         so_doc.insert(ignore_permissions=True)
