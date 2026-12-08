@@ -14,6 +14,7 @@ def execute(filters=None):
         "account_type": "Receivable",
         "party_type": "Customer",
         "naming_by": ["Selling Settings", "cust_master_name"],
+        "party": [filters.get("customer")] if filters.get("customer") else []
     }
     columns, data, unused, chart, unused2, skip_total_row = ReceivablePayableReport(filters).run(args)
 
