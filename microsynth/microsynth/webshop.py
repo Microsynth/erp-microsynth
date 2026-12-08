@@ -189,8 +189,8 @@ def create_update_contact_doc(contact_data):
     if not frappe.db.exists("Contact", person_id):
         print(f"Creating contact {person_id}...")
         frappe.db.sql(
-            """INSERT INTO `tabContact` (`name`, `first_name`) VALUES (%s, %s)""",
-            (person_id, first_name)
+            """INSERT INTO `tabContact` (`name`, `first_name`, `owner`, `creation`) VALUES (%s, %s, %s, NOW())""",
+            (person_id, first_name, frappe.session.user)
         )
     contact = frappe.get_doc("Contact", person_id)
 
@@ -300,9 +300,9 @@ def create_update_address_doc(address_data, is_deleted=False, customer_id=None):
     if not frappe.db.exists("Address", address_id):
         print(f"Creating address {address_id}...")
         frappe.db.sql("""
-            INSERT INTO `tabAddress` (`name`, `address_line1`)
-            VALUES (%s, %s)
-        """, (address_id, address_line1))
+            INSERT INTO `tabAddress` (`name`, `address_line1`, `owner`, `creation`)
+            VALUES (%s, %s, %s, NOW())
+        """, (address_id, address_line1, frappe.session.user))
 
     print(f"Updating address {address_id}...")
 
@@ -438,15 +438,18 @@ def register_user(user_data, client="webshop"):
                      `default_company`,
                      `default_currency`,
                      `default_price_list`,
-                     `payment_terms`)
-                    VALUES (%s, %s, %s, %s, %s, %s);"""
+                     `payment_terms`,
+                     `owner`,
+                     `creation`)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, NOW());"""
     frappe.db.sql(customer_query, (
         user_data['customer']['name'],
         user_data['customer']['customer_name'],
         default_company,
         frappe.get_value("Country", country, "default_currency"),
         frappe.get_value("Country", country, "default_pricelist"),
-        frappe.get_value("Company", default_company, "payment_terms")
+        frappe.get_value("Company", default_company, "payment_terms"),
+        frappe.session.user
     ))
 
     customer = frappe.get_doc("Customer", user_data['customer']['name'])
