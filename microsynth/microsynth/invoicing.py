@@ -728,6 +728,42 @@ def make_punchout_invoices(delivery_notes):
     return sales_invoices
 
 
+def append_delivery_note_to_invoice(delivery_note, sales_invoice=None):
+    """
+    Append a DN while preserving the sum of document-level discounts.
+
+    Net Total discounts are prorated by the amount actually mapped. Percentage
+    discounts become fixed amounts so they cannot affect unrelated deliveries.
+    """
+    source = frappe.get_doc("Delivery Note", delivery_note)
+    previous_discount = flt(sales_invoice.discount_amount) if sales_invoice else 0
+    previous_basis = sales_invoice.apply_discount_on if sales_invoice else None
+    previous_total = flt(sales_invoice.total) if sales_invoice else 0
+    source_discount = flt(source.discount_amount)
+
+    if sales_invoice and (source.company != sales_invoice.company or source.currency != sales_invoice.currency):
+        frappe.throw(f"Cannot append Delivery Note {delivery_note}: company and currency must match the Sales Invoice.")
+    if source_discount and previous_discount and source.apply_discount_on != previous_basis:
+        frappe.throw(f"Cannot append Delivery Note {delivery_note}: Additional Discounts on Net Total and Grand Total cannot be combined.")
+
+    sales_invoice = make_sales_invoice(source_name=delivery_note, target_doc=sales_invoice)
+    mapped_total = flt(sales_invoice.total) - previous_total
+    if source_discount:
+        if flt(source.total) <= 0 or mapped_total < 0 or flt(mapped_total, 2) > flt(source.total, 2):
+            frappe.throw(f"Cannot determine the Additional Discount for Delivery Note {delivery_note}: invalid mapped total.")
+        if source.apply_discount_on not in ("Net Total", "Grand Total"):
+            frappe.throw(f"Cannot determine the Additional Discount for Delivery Note {delivery_note}: missing or unsupported discount basis.")
+        if source.apply_discount_on == "Grand Total" and flt(mapped_total, 2) != flt(source.total, 2):
+            frappe.throw(f"Cannot partially invoice Delivery Note {delivery_note} with an Additional Discount on Grand Total in a collective invoice.")
+        source_discount *= min(mapped_total / flt(source.total), 1)
+
+    sales_invoice.additional_discount_percentage = 0
+    sales_invoice.apply_discount_on = previous_basis if previous_discount else source.apply_discount_on
+    sales_invoice.discount_amount = flt(previous_discount + source_discount, sales_invoice.precision("discount_amount"))
+    sales_invoice.calculate_taxes_and_totals()
+    return sales_invoice
+
+
 def make_collective_invoice(delivery_notes):
     """
 
@@ -754,11 +790,11 @@ def make_collective_invoice(delivery_notes):
         return None
 
     # create invoice from first delivery note
-    sales_invoice_content = make_sales_invoice(cleaned_delivery_notes[0])
+    sales_invoice_content = append_delivery_note_to_invoice(cleaned_delivery_notes[0])
     if len(cleaned_delivery_notes) > 1:
         for i in range(1, len(cleaned_delivery_notes)):
             # append items from other delivery notes
-            sales_invoice_content = make_sales_invoice(source_name=cleaned_delivery_notes[i], target_doc=sales_invoice_content)
+            sales_invoice_content = append_delivery_note_to_invoice(cleaned_delivery_notes[i], sales_invoice_content)
 
     # compile document
     sales_invoice = frappe.get_doc(sales_invoice_content)
@@ -1541,7 +1577,8 @@ def create_si_content_from_so(so_id, debug=False):
                             f"This case is not implemented in create_si_content_from_so and might lead to an incorrect Sales Invoice total. "
                         f"Please check the created Sales Invoice carefully.", title="invoicing.create_si_content_from_so")
     elif discount_amount > 0:
-        end_customer_si.discount_amount = (end_customer_si.discount_amount or 0) + discount_amount
+        end_customer_si.additional_discount_percentage = 0
+        end_customer_si.discount_amount = discount_amount
         end_customer_si.base_discount_amount = (
             end_customer_si.discount_amount * (end_customer_si.conversion_rate or 1)
         )
@@ -1586,6 +1623,14 @@ def merge_si_contents(source_si_content, target_si_content):
         target_si_doc = frappe.get_doc(target_si_content)
     else:
         target_si_doc = target_si_content
+
+    if source_si_doc.company != target_si_doc.company or source_si_doc.currency != target_si_doc.currency:
+        frappe.throw("Cannot merge Sales Invoices with different companies or currencies.")
+    if source_si_doc.discount_amount and target_si_doc.discount_amount and source_si_doc.apply_discount_on != target_si_doc.apply_discount_on:
+        frappe.throw("Cannot combine Additional Discounts on Net Total and Grand Total.")
+    if source_si_doc.discount_amount and not target_si_doc.discount_amount:
+        target_si_doc.apply_discount_on = source_si_doc.apply_discount_on
+    target_si_doc.additional_discount_percentage = 0
 
     # append Oligos
     if source_si_doc.get('oligos'):
@@ -1656,7 +1701,7 @@ def create_si_from_sos_and_dns(sales_order_ids, customer, default_company, debug
 
         for dn in dns:
             # append items from delivery notes
-            sales_invoice_content = make_sales_invoice(source_name=dn.delivery_note, target_doc=sales_invoice_content)
+            sales_invoice_content = append_delivery_note_to_invoice(dn.delivery_note, sales_invoice_content)
 
         if not sales_invoice_content:
             msg = f"Could not create sales invoice content from given Sales Orders {sales_order_ids} and Delivery Notes {[dn.delivery_note for dn in dns]}."
