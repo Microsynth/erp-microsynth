@@ -25,7 +25,7 @@ MONTHS = {
     12: _("December"),
 }
 
-
+# TODO: Consider to move the configuration to a settings doctype for easier maintenance.
 FAST_LANE_ROWS = [
     {"name": "Easy Run", "item_codes": ["3050"]},
     {"name": "Economy Run", "item_codes": ["0901", "3000"]},
@@ -40,22 +40,15 @@ FAST_LANE_ROWS = [
     {"name": "YeastSeq", "item_codes": ["3290"]},
 ]
 
-
-SPECIAL_ITEM_MULTIPLIERS = {
+ITEM_MULTIPLIERS = {
     "3130": 24,
     "3254": 24,
     "3266": 24,
-    "3268": 24,
     "3269": 24,
-    "3287": 24,
     "3288": 24,
-}
-
-
-PLATE_96_ITEM_CODES = {
-    "3100",
-    "3120",
-    "3240",
+    "3100": 96,
+    "3120": 96,
+    "3240": 96,
 }
 
 
@@ -68,10 +61,9 @@ def get_item_config():
     for row in FAST_LANE_ROWS:
         label = get_fast_lane_label(row)
         for item_code in row["item_codes"]:
-            default_multiplier = 96 if item_code in PLATE_96_ITEM_CODES else 1
             item_config[item_code] = {
                 "label": label,
-                "multiplier": SPECIAL_ITEM_MULTIPLIERS.get(item_code, default_multiplier),
+                "multiplier": ITEM_MULTIPLIERS.get(item_code, 1),
             }
     return item_config
 
