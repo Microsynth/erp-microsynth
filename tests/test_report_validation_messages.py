@@ -58,6 +58,28 @@ class TestReportValidationMessages(unittest.TestCase):
                     message.assert_called_once()
                     database.sql.assert_not_called()
 
+    def test_incomplete_label_manager_barcode_range(self):
+        for first, last in [('MY', 'MY'), ('MY', 'MY01'), ('MY01', 'MY'), (' ', ' ')]:
+            with self.subTest(first=first, last=last):
+                database = Mock()
+                with patch.object(frappe.local, 'db', database, create=True), patch('frappe.msgprint') as message:
+                    self.assertEqual(label_manager_data({'from_barcode': first, 'to_barcode': last}), [])
+                    message.assert_called_once_with('From Barcode and To Barcode must contain a number.')
+                    database.sql.assert_not_called()
+
+    def test_valid_label_manager_barcode_range(self):
+        for first, last, expected in (
+            ('01', '02', '"01","02"'),
+            ('MY01', 'MY02', '"MY01","MY02"'),
+        ):
+            with self.subTest(first=first, last=last):
+                database = Mock()
+                database.sql.return_value = []
+                with patch.object(frappe.local, 'db', database, create=True), patch('frappe.msgprint') as message:
+                    self.assertEqual(label_manager_data({'from_barcode': first, 'to_barcode': last}), [])
+                    self.assertIn(f'`label_id` IN ({expected})', database.sql.call_args.args[0])
+                    message.assert_not_called()
+
     def test_invalid_campaign_filters(self):
         campaign = next(iter(PROMO_CAMPAIGNS))
         for filters in ({}, {'promo_campaign': 'unknown'}, {'promo_campaign': campaign}):

@@ -71,6 +71,9 @@ def get_data(filters):
                 return []
             from_barcode = re.sub("[^0-9]", "", from_barcode)
             to_barcode = re.sub("[^0-9]", "", to_barcode)
+            if not from_barcode or not to_barcode:
+                frappe.msgprint("From Barcode and To Barcode must contain a number.")
+                return []
             if len(from_barcode) != len(to_barcode):
                 frappe.msgprint("From Barcode and To Barcode need to have the same length.")
                 return []
