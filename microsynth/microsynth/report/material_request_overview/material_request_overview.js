@@ -323,6 +323,7 @@ function create_purchase_order(filters, report) {
 function open_search_dialog(report) {
     let dialog = new frappe.ui.Dialog({
         'title': __('Select Purchasing Item'),
+        'size': 'extra-large',
         'fields': [
             {fieldtype:'Data', label: __('Supplier Item Code / Part Number'), fieldname:'supplier_part_no'},
             {fieldtype:'Data', label: __('Supplier Name'), fieldname:'supplier_name'},
@@ -370,14 +371,6 @@ function open_search_dialog(report) {
         }
     });
     dialog.show();
-
-    // Force wider dialog
-    setTimeout(() => {
-        let modals = document.getElementsByClassName('modal-dialog');
-        if (modals.length > 0) {
-            modals[modals.length - 1].style.width = '1400px';
-        }
-    }, 300);
 
     const f = dialog.fields_dict;
     dialog.selected_item = null;
@@ -622,6 +615,7 @@ function open_confirmation_dialog(selected, report) {
 
     let d = new frappe.ui.Dialog({
         'title': __('Confirm Material Request'),
+        'size': 'large',
         'fields': [
             { fieldtype: 'Data', label: __('Item Name'), fieldname: 'item_name', read_only: 1, default: selected.item_name },
             { fieldtype: 'Data', label: __('Supplier Name'), fieldname: 'supplier_name', read_only: 1, default: selected.supplier_name },
@@ -716,19 +710,13 @@ function open_confirmation_dialog(selected, report) {
 
     d.fields_dict.qty.$input.on('input', update_order_preview);
     update_order_preview();
-    // Force wider dialog
-    setTimeout(() => {
-        let modals = document.getElementsByClassName('modal-dialog');
-        if (modals.length > 0) {
-            modals[modals.length - 1].style.width = '800px';
-        }
-    }, 400);
 }
 
 
 function open_item_request_dialog(report, item_name, supplier_name, supplier_part_no) {
     let d = new frappe.ui.Dialog({
         'title': __('New Item Request'),
+        'size': 'large',
         'fields': [
             // Left column
             {fieldtype:'Link', label: __('Company'), fieldname:'company', options: 'Company', reqd: 1, read_only: 1, default: report.get_filter_value('company') || frappe.defaults.get_default('company') || 'Microsynth AG'},

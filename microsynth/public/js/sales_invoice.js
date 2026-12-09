@@ -399,7 +399,7 @@ frappe.ui.form.on('Sales Invoice', {
                                 </table>
                                 If you choose <strong>No</strong>, the Sales Invoice will be submitted with the current Accounts <strong>at your own risk</strong>.`;
 
-                            frappe.confirm(
+                            const confirm_dialog = frappe.confirm(
                                 message,
                                 () => {
                                     // User accepts: update accounts
@@ -421,13 +421,7 @@ frappe.ui.form.on('Sales Invoice', {
                                 }
                             );
 
-                            // Force wider confirm dialog
-                            setTimeout(() => {
-                                const modals = document.getElementsByClassName('modal-dialog');
-                                if (modals.length > 0) {
-                                    modals[modals.length - 1].style.width = '800px';
-                                }
-                            }, 200);
+                            $(confirm_dialog.wrapper).addClass('modal-lg');
                         }
                     });
                 }

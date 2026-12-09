@@ -218,14 +218,6 @@ function enter_batches(frm) {
             });
 
             d.show();
-
-            // forces a readable width (hacky trick from allocate_avis dialog on Payment Entry)
-            setTimeout(function () {
-                const modals = document.getElementsByClassName("modal-dialog");
-                if (modals.length > 0) {
-                    modals[modals.length - 1].style.width = "1200px";
-                }
-            }, 300);
         }
     });
 }
@@ -367,14 +359,6 @@ async function print_labels(frm) {
     });
 
     d.show();
-
-    // Make modal wider
-    setTimeout(function () {
-        const modals = document.getElementsByClassName("modal-dialog");
-        if (modals.length > 0) {
-            modals[modals.length - 1].style.width = "1200px";
-        }
-    }, 300);
 }
 
 

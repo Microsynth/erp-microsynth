@@ -502,19 +502,13 @@ function allocate_avis(frm) {
         },
         'primary_action_label': __('OK'),
         'title': __('Allocate Avis'),
+        'size': 'extra-large',
         'secondary_action': function() {
             /* reset styles */
             try { document.head.removeChild(styleSheet); } catch {}
         }
     });
     d.show();
-
-    setTimeout(function () {
-        var modals = document.getElementsByClassName("modal-dialog");
-        if (modals.length > 0) {
-            modals[modals.length - 1].style.width = "1000px";
-        }
-    }, 300);
 }
 
 function recalc_allocation(d) {

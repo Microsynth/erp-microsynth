@@ -65,6 +65,7 @@ frappe.ui.form.on('Item Request', {
 function open_search_dialog(frm) {
     let dialog = new frappe.ui.Dialog({
         'title': __('Select Purchasing Item'),
+        'size': 'extra-large',
         'fields': [
             { fieldtype: 'Data', label: __('Item Name'), fieldname: 'item_name_part', default: frm.doc.item_name || '' },
             { fieldtype: 'Data', label: __('Material Code'), fieldname: 'material_code', default: frm.doc.material_code || '' },
@@ -91,11 +92,6 @@ function open_search_dialog(frm) {
     });
 
     dialog.show();
-
-    setTimeout(() => {
-        const modals = document.getElementsByClassName('modal-dialog');
-        if (modals.length) modals[modals.length -1].style.width = '1200px';
-    }, 300);
 
     const f = dialog.fields_dict;
     dialog.selected_item = null;
@@ -193,6 +189,7 @@ function open_material_request_dialog(selected, frm) {
 
     let d = new frappe.ui.Dialog({
         'title': __('Material Request'),
+        'size': 'large',
         'fields': [
             { fieldtype: 'Data', label: __('Item Name'), fieldname: 'item_name', read_only: 1, default: selected.item_name },
             { fieldtype: 'Section Break' },
@@ -260,14 +257,6 @@ function open_material_request_dialog(selected, frm) {
     });
     // Prevent dialog from closing when clicking outside
     d.$wrapper.modal({ backdrop: 'static', keyboard: false, show: true });
-
-    // Force wider dialog
-    setTimeout(() => {
-        let modals = document.getElementsByClassName('modal-dialog');
-        if (modals.length > 0) {
-            modals[modals.length - 1].style.width = '800px';
-        }
-    }, 400);
 }
 
 

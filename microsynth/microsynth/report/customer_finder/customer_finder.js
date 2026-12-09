@@ -159,6 +159,7 @@ function open_new_lead_dialog() {
     const today = frappe.datetime.get_today();
     const d = new frappe.ui.Dialog({
         'title': __("Create a new Lead (Customer, Contact, Address, Contact Note)"),
+        'size': 'large',
         'fields': [
             // Section 1: Customer
             { fieldtype: "Section Break" },
@@ -252,14 +253,6 @@ function open_new_lead_dialog() {
     });
     // Prevent dialog from closing when clicking outside
     d.$wrapper.modal({ backdrop: 'static', keyboard: false, show: true });
-
-    // Force wider dialog
-    setTimeout(() => {
-        let modals = document.getElementsByClassName('modal-dialog');
-        if (modals.length > 0) {
-            modals[modals.length - 1].style.width = '900px';
-        }
-    }, 300);
 }
 
 function fetch_customer_fields(dialog) {
