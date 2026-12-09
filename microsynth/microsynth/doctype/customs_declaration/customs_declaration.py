@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2023, Microsynth, libracore and contributors
+# Copyright (c) 2023-2026, Microsynth, libracore and contributors
 # For license information, please see license.txt
 
 from __future__ import unicode_literals
@@ -57,13 +57,15 @@ class CustomsDeclaration(Document):
         return
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_customs_declaration():
     cd = frappe.get_doc({
         'doctype':'Customs Declaration',
         'company': frappe.defaults.get_global_default('company'),
         'date': date.today()
         })
+    if not cd.has_permission("read"):
+        return
     dns = get_delivery_notes_to_declare()
     for dn in dns:
         if dn['export_category'] == "AT":
@@ -160,9 +162,11 @@ def get_delivery_notes_to_declare():
     return delivery_notes
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_partial_pdf(doc, part):
     customs_declaration = frappe.get_doc("Customs Declaration", doc)
+    if not customs_declaration.has_permission("read"):
+        return
     css = frappe.get_value('Print Format', 'Customs Declaration', 'css')
     raw_html = frappe.get_value('Print Format', 'Customs Declaration', 'html')
     # create html
@@ -185,4 +189,19 @@ def create_partial_pdf(doc, part):
     pdf = get_pdf(content, options)
     frappe.local.response.filename = f"Customs_Declaration_{doc}_{part}.pdf"
     frappe.local.response.filecontent = pdf
+    frappe.local.response.type = "download"
+
+@frappe.whitelist(methods=["POST"])
+def create_mic_passar_xml(doc):
+    customs_declaration = frappe.get_doc("Customs Declaration", doc)
+    if not customs_declaration.has_permission("read"):
+        return
+
+    content = frappe.render_template(
+        'microsynth/templates/includes/mic_passar.html',
+        {'doc': customs_declaration}
+    )
+
+    frappe.local.response.filename = f"Customs_Declaration_{doc}.xml"
+    frappe.local.response.filecontent = content
     frappe.local.response.type = "download"
