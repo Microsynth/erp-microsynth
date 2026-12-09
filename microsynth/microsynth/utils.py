@@ -1357,7 +1357,7 @@ def set_webshop_services(customer_id):
     """
     customer = frappe.get_doc('Customer', customer_id)
 
-    if customer.territory in ['Rest of Europe (West)', 'Rest of Europe (East)', 'Rest of Europe (PL)']:
+    if customer.territory in ['Rest of Europe (South-West)', 'Rest of Europe (East excl. PL)', 'Rest of Europe (PL)']:
         add_webshop_service(customer_id, 'EasyRun')
     elif customer.territory in ['Paris', 'France (Southeast)', 'France (Northwest)', 'Austria', 'Göttingen', 'Germany (Northeast)', 'Germany (South)', 'Germany (Northwest)']:
         add_webshop_service(customer_id, 'InvoiceByDefaultCompany')
@@ -1682,7 +1682,8 @@ def determine_territory(address_id):
     Determine the territory from an address id.
     Assignment according to \\srvfs\Programm\Dokumente\4_Verkauf\4.1 Sales\SZ_Ungelenkt\Listen\LIST 4.1.0006 Sales Areas and Deputy Arrangements.docx
 
-    run
+    TODO: Move the configuration to a Territory Matrix (Task #15445)
+
     bench execute microsynth.microsynth.utils.determine_territory --kwargs "{'address_id': '207692'}"
     """
     try:
@@ -1800,16 +1801,16 @@ def determine_territory(address_id):
 
         elif address.country in ("Åland Islands", "Denmark", "Faroe Islands", "Finland", "Greenland", "Guernsey",
                                  "Iceland", "Ireland", "Isle of Man", "Jersey", "Norway", "Sweden", "United Kingdom"):
-            return frappe.get_doc("Territory", "Rest of Europe (North)")
+            return frappe.get_doc("Territory", "Rest of Europe (North-West)")
 
         elif address.country in ("Andorra", "Belgium", "Gibraltar", "Holy See (Vatican City State)", "Italy",
                                  "Luxembourg", "Monaco", "Netherlands", "Portugal", "San Marino", "Spain"):
-            return frappe.get_doc("Territory", "Rest of Europe (West)")
+            return frappe.get_doc("Territory", "Rest of Europe (South-West)")
 
         elif address.country in ("Albania", "Armenia", "Belarus", "Bosnia and Herzegovina", "Bulgaria", "Croatia", "Cyprus", "Czech Republic",
                                  "Estonia", "Georgia", "Greece", "Hungary", "Kosovo", "Latvia", "Lithuania", "Macedonia", "Malta", "Moldova, Republic of",
                                  "Montenegro", "Romania", "Serbia", "Slovakia", "Slovenia", "Turkey", "Ukraine"):
-            return frappe.get_doc("Territory", "Rest of Europe (East)")
+            return frappe.get_doc("Territory", "Rest of Europe (East excl. PL)")
 
         elif address.country in ("Anguilla", "Antigua and Barbuda", "Argentina", "Aruba", "Bahamas", "Barbados", "Belize", "Brazil", "Canada",
                                  "Cayman Islands", "Chile", "Colombia", "Costa Rica", "Cuba", "Dominica", "Dominican Republic", "Ecuador", "El Salvador",
