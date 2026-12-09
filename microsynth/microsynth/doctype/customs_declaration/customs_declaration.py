@@ -57,7 +57,7 @@ class CustomsDeclaration(Document):
         return
 
 
-@frappe.whitelist(methods=["POST"])
+@frappe.whitelist(methods=["GET"])
 def create_customs_declaration():
     cd = frappe.get_doc({
         'doctype':'Customs Declaration',
@@ -162,7 +162,7 @@ def get_delivery_notes_to_declare():
     return delivery_notes
 
 
-@frappe.whitelist(methods=["POST"])
+@frappe.whitelist(methods=["GET"])
 def create_partial_pdf(doc, part):
     customs_declaration = frappe.get_doc("Customs Declaration", doc)
     if not customs_declaration.has_permission("read"):
@@ -191,7 +191,7 @@ def create_partial_pdf(doc, part):
     frappe.local.response.filecontent = pdf
     frappe.local.response.type = "download"
 
-@frappe.whitelist(methods=["POST"])
+@frappe.whitelist(methods=["GET"])
 def create_mic_passar_xml(doc):
     customs_declaration = frappe.get_doc("Customs Declaration", doc)
     if not customs_declaration.has_permission("read"):
