@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2022-2024, libracore (https://www.libracore.com) and contributors
+# Copyright (c) 2022-2026, libracore (https://www.libracore.com) and contributors
 # For license information, please see license.txt
 
 import frappe
@@ -86,3 +86,16 @@ def xml_normalize(s, length):
     normalized_s = unicodedata.normalize('NFKD', normalized_string)
 
     return normalized_s[:length]
+
+"""
+Jinja endpoint to get country -> code lookup codelist
+"""
+def get_country_codelist():
+    countries = frappe.get_all("Country", fields=['name', 'code'])
+    
+    codelist = {}
+    
+    for c in countries:
+        codelist[c['name']] = (c['code'] or "").upper()
+
+    return codelist

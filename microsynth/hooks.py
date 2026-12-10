@@ -107,7 +107,8 @@ jinja = {
         "microsynth.microsynth.payment_reminder.get_all_outstanding_invoices",
         "microsynth.microsynth.utils.get_webshop_services",
         "microsynth.microsynth.webshop.get_transactions",
-        "microsynth.microsynth.utils.fetch_intercompany_dns_for_sos"
+        "microsynth.microsynth.utils.fetch_intercompany_dns_for_sos",
+        "microsynth.microsynth.jinja.get_country_codelist"
     ]
 }
 
