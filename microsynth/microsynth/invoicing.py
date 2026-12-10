@@ -728,40 +728,42 @@ def make_punchout_invoices(delivery_notes):
     return sales_invoices
 
 
-def append_delivery_note_to_invoice(delivery_note, sales_invoice=None):
+def append_delivery_note_to_invoice(delivery_note_name, sales_invoice_doc=None):
     """
     Append a DN while preserving the sum of document-level discounts.
 
-    Net Total discounts are prorated by the amount actually mapped. Percentage
-    discounts become fixed amounts so they cannot affect unrelated deliveries.
+    Net Total discounts are prorated by the amount actually mapped.
+    Percentage discounts become fixed amounts so they cannot affect unrelated deliveries.
     """
-    source = frappe.get_doc("Delivery Note", delivery_note)
-    previous_discount = flt(sales_invoice.discount_amount) if sales_invoice else 0
-    previous_basis = sales_invoice.apply_discount_on if sales_invoice else None
-    previous_total = flt(sales_invoice.total) if sales_invoice else 0
-    source_discount = flt(source.discount_amount)
+    dn_doc = frappe.get_doc("Delivery Note", delivery_note_name)
+    si_discount = flt(sales_invoice_doc.discount_amount) if sales_invoice_doc else 0
+    si_basis = sales_invoice_doc.apply_discount_on if sales_invoice_doc else "Net Total"
+    si_total = flt(sales_invoice_doc.total) if sales_invoice_doc else 0
+    dn_discount = flt(dn_doc.discount_amount)
 
-    if sales_invoice and (source.company != sales_invoice.company or source.currency != sales_invoice.currency):
-        frappe.throw(f"Cannot append Delivery Note {delivery_note}: company and currency must match the Sales Invoice.")
-    if source_discount and previous_discount and source.apply_discount_on != previous_basis:
-        frappe.throw(f"Cannot append Delivery Note {delivery_note}: Additional Discounts on Net Total and Grand Total cannot be combined.")
+    if sales_invoice_doc and (dn_doc.company != sales_invoice_doc.company or dn_doc.currency != sales_invoice_doc.currency):
+        frappe.throw(f"Cannot append Delivery Note {delivery_note_name}: company and currency must match the Sales Invoice.")
+    if dn_discount and si_discount and dn_doc.apply_discount_on != si_basis:
+        frappe.throw(f"Cannot append Delivery Note {delivery_note_name}: Additional Discounts on Net Total and Grand Total cannot be combined.")
 
-    sales_invoice = make_sales_invoice(source_name=delivery_note, target_doc=sales_invoice)
-    mapped_total = flt(sales_invoice.total) - previous_total
-    if source_discount:
-        if flt(source.total) <= 0 or mapped_total < 0 or flt(mapped_total, 2) > flt(source.total, 2):
-            frappe.throw(f"Cannot determine the Additional Discount for Delivery Note {delivery_note}: invalid mapped total.")
-        if source.apply_discount_on not in ("Net Total", "Grand Total"):
-            frappe.throw(f"Cannot determine the Additional Discount for Delivery Note {delivery_note}: missing or unsupported discount basis.")
-        if source.apply_discount_on == "Grand Total" and flt(mapped_total, 2) != flt(source.total, 2):
-            frappe.throw(f"Cannot partially invoice Delivery Note {delivery_note} with an Additional Discount on Grand Total in a collective invoice.")
-        source_discount *= min(mapped_total / flt(source.total), 1)
+    new_si_doc = make_sales_invoice(source_name=delivery_note_name, target_doc=sales_invoice_doc)
+    mapped_total = flt(new_si_doc.total) - si_total
+    if dn_discount:
+        if flt(dn_doc.total) <= 0 or mapped_total < 0 or flt(mapped_total, 2) > flt(dn_doc.total, 2):
+            frappe.throw(f"Cannot determine the Additional Discount for Delivery Note {delivery_note_name}: invalid mapped total.")
+        if dn_doc.apply_discount_on not in ("Net Total", "Grand Total"):
+            frappe.throw(f"Cannot determine the Additional Discount for Delivery Note {delivery_note_name}: missing or unsupported discount basis.")
+        if dn_doc.apply_discount_on == "Grand Total" and flt(mapped_total, 2) != flt(dn_doc.total, 2):
+            frappe.throw(f"Cannot partially invoice Delivery Note {delivery_note_name} with an Additional Discount on Grand Total in a collective invoice.")
+        # prorates the Delivery Note’s discount when only part of the DN is being invoiced
+        dn_discount *= min(mapped_total / flt(dn_doc.total), 1)
 
-    sales_invoice.additional_discount_percentage = 0
-    sales_invoice.apply_discount_on = previous_basis if previous_discount else source.apply_discount_on
-    sales_invoice.discount_amount = flt(previous_discount + source_discount, sales_invoice.precision("discount_amount"))
-    sales_invoice.calculate_taxes_and_totals()
-    return sales_invoice
+    if sales_invoice_doc:
+        sales_invoice_doc.additional_discount_percentage = 0
+    new_si_doc.apply_discount_on = si_basis if si_discount else dn_doc.apply_discount_on
+    new_si_doc.discount_amount = flt(si_discount + dn_discount, new_si_doc.precision("discount_amount"))
+    new_si_doc.calculate_taxes_and_totals()
+    return new_si_doc
 
 
 def make_collective_invoice(delivery_notes):
