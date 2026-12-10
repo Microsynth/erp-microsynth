@@ -78,6 +78,14 @@ frappe.ui.form.on('Customer', {
             });
         }
         if (!frm.doc.__islocal) {
+            frm.add_custom_button(__("Accounts Receivable Microsynth"), function() {
+                frappe.set_route("query-report", "Accounts Receivable Microsynth", {
+                    'customer': frm.doc.name,
+                    'company': frm.doc.default_company,
+                    'ageing_based_on': 'Posting Date',
+                    'report_date': frappe.datetime.get_today()
+                });
+            }, __("View"));
             frm.add_custom_button(__("Payment Reminder"), function() {
                 create_payment_reminder(frm);
             }, __("Create") );

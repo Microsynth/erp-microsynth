@@ -29,6 +29,13 @@ def execute(filters=None):
 
     # extend columns
     new_columns = []
+    column_widths = {
+        'posting_date': 110,
+        'party': 100,
+        'voucher_no': 160,
+        'invoiced_amount': 140,
+        'age': 100
+    }
     for c in columns:
         # skip range columns
         if c['fieldname'].startswith("range") \
@@ -46,7 +53,7 @@ def execute(filters=None):
                 'fieldtype': 'Data',
                 'fieldname': 'ext_customer',
                 'label': "Ext. Debtor",
-                'width': 80
+                'width': 100
             })
 
         # insert contact id
@@ -55,9 +62,11 @@ def execute(filters=None):
                 'fieldtype': 'Data',
                 'fieldname': 'contact_person',
                 'label': "Contact Person",
-                'width': 80
+                'width': 90
             })
 
+        if c['fieldname'] in column_widths:
+            c['width'] = column_widths[c['fieldname']]
         new_columns.append(c)
 
     target_order = ['posting_date', 'ext_customer', 'party', 'contact_person', 'voucher_no', 'invoiced', 'paid',
@@ -73,7 +82,7 @@ def execute(filters=None):
         'fieldname': 'doc_outstanding',
         'label': "Outstanding in Document Currency",
         'options': "doc_currency",
-        'width': 120
+        'width': 140
     })
 
     # extend data

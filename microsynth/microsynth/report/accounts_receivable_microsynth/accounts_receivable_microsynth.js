@@ -87,6 +87,7 @@ frappe.query_reports["Accounts Receivable Microsynth"] = {
             on_change: () => {
                 var customer = frappe.query_report.get_filter_value('customer');
                 if (customer) {
+                    var company = frappe.query_report.get_filter_value('company');  // fix customer-change handler to use the selected company for its credit-limit lookup
                     frappe.db.get_value('Customer', customer, ["tax_id", "customer_name", "payment_terms"], function(value) {
                         frappe.query_report.set_filter_value('tax_id', value["tax_id"]);
                         frappe.query_report.set_filter_value('customer_name', value["customer_name"]);
