@@ -2328,18 +2328,48 @@ def _get_first_verified_supplier(item_code):
 
 def _build_stock_overview_material_request_comment(row, qty):
     stock_uom = row.get("stock_uom") or "stock units"
-    return (
-        "Automatically created from Stock Overview. "
-        f"Stock usage in the last 3 months: {flt(row.get('stock_usage_3m')):g} {stock_uom}; "
-        f"safety stock: {flt(row.get('safety_stock')):g} {stock_uom}; "
-        f"lead-time demand ({flt(row.get('lead_time_days')):g} days, estimated from 3-month usage): {flt(row.get('lead_time_demand')):g} {stock_uom}. "
-        f"On hand (actual qty in stock): {flt(row.get('actual_qty')):g} {stock_uom}; "
-        f"already requested: {flt(row.get('requested_qty')):g} {stock_uom}; "
-        f"already ordered: {flt(row.get('ordered_qty')):g} {stock_uom}. "
-        f"Calculated need before minimum order quantity: {flt(row.get('calculated_need')):g} {stock_uom}; "
-        f"minimum order quantity: {flt(row.get('min_order_qty')):g} {stock_uom}. "
-        f"Requested quantity: {flt(qty):g} {stock_uom}."
+
+    def format_qty(value):
+        quantity = flt(value)
+        return str(int(quantity)) if quantity.is_integer() else str(quantity)
+
+    stock_usage = flt(row.get("stock_usage_3m"))
+    lead_time_days = flt(row.get("lead_time_days"))
+    lead_time_demand = (stock_usage / 90) * lead_time_days
+    safety_stock = flt(row.get("safety_stock"))
+    target_qty = stock_usage + lead_time_demand + safety_stock
+    actual_qty = flt(row.get("actual_qty"))
+    requested_qty = flt(row.get("requested_qty"))
+    ordered_qty = flt(row.get("ordered_qty"))
+    covered_qty = actual_qty + requested_qty + ordered_qty
+    min_order_qty = flt(row.get("min_order_qty"))
+    calculated_need = max(target_qty - covered_qty, 0)
+    recommended_qty = max(calculated_need, min_order_qty) if calculated_need > 0 else 0
+    recommendation_calculation = (
+        f"max({format_qty(calculated_need)}, {format_qty(min_order_qty)}) = {format_qty(recommended_qty)}"
+        if calculated_need > 0 else "0 because calculated need is not positive"
     )
+
+    return "\n".join([
+        "Automatically created from Stock Overview.",
+        "",
+        "Values used and where they come from (quantities in Item's Stock Unit):",
+        f"Stock Usage (3m): {format_qty(stock_usage)} {stock_uom} [Stock Entries of type 'Material Issue' from the last 90 days; stock corrections excluded]",
+        f"Lead Time [d]: {format_qty(lead_time_days)} days [Item: Lead Time in days]",
+        f"Safety Stock: {format_qty(safety_stock)} {stock_uom} [Item: Safety Stock]",
+        f"Actual Qty: {format_qty(actual_qty)} {stock_uom} [current stock balance]",
+        f"Requested Qty: {format_qty(requested_qty)} {stock_uom} [from Pending Material Requests]",
+        f"Ordered Qty: {format_qty(ordered_qty)} {stock_uom} [from Purchase Orders to receive]",
+        f"Min. Order Qty: {format_qty(min_order_qty)} {stock_uom} [Item: Minimum Order Qty]",
+        "",
+        "Calculation (quantities in Item's Stock Unit):",
+        f"Lead-Time Demand = Stock Usage (3m) / 90 days * Lead Time [d] = {format_qty(stock_usage)} / 90 * {format_qty(lead_time_days)} days = {format_qty(lead_time_demand)} {stock_uom}",
+        f"Target stock level = Stock Usage (3m) + Lead-Time Demand + Safety Stock = {format_qty(stock_usage)} + {format_qty(lead_time_demand)} + {format_qty(safety_stock)} = {format_qty(target_qty)} {stock_uom}",
+        f"Already covered = Actual Qty + Requested Qty + Ordered Qty = {format_qty(actual_qty)} + {format_qty(requested_qty)} + {format_qty(ordered_qty)} = {format_qty(covered_qty)} {stock_uom}",
+        f"Calculated need = max(target quantity - already covered, 0) = max({format_qty(target_qty)} - {format_qty(covered_qty)}, 0) = {format_qty(calculated_need)} {stock_uom}",
+        f"To Order (3 months) = max(calculated need, Min. Order Qty) when need is positive; otherwise 0 = {recommendation_calculation} {stock_uom}",
+        f"Material Request quantity = To Order (3 months) rounded up to a whole stock unit = {format_qty(qty)} {stock_uom}",
+    ])
 
 
 def _create_material_request_draft(item_code, qty, schedule_date, company, supplier, requested_by, comment):

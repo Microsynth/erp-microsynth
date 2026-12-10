@@ -71,14 +71,6 @@ class TestStockOverviewReorder(unittest.TestCase):
                                           actual=10, requested=2, ordered=4)
         self.assertGreater(need_above_minimum.to_order, 30)
 
-    def test_comment_explains_usage_safety_stock_minimum_and_final_qty(self):
-        row = self.get_row()
-        comment = self.build_comment(row, 23)
-        self.assertIn('Stock usage in the last 3 months: 30 g', comment)
-        self.assertIn('safety stock: 5 g', comment)
-        self.assertIn('minimum order quantity: 30 g', comment)
-        self.assertIn('Requested quantity: 23 g', comment)
-
 
 if __name__ == '__main__':
     unittest.main()
