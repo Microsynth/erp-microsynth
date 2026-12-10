@@ -3266,6 +3266,15 @@ def validate_contact_customer_consistency(doc, event=None):
             frappe.throw(msg)
 
 
+def validate_sales_order_web_order_id(sales_order_doc, event=None):
+    web_order_id = sales_order_doc.web_order_id
+    if web_order_id is None:
+        return
+    sales_order_doc.web_order_id = web_order_id.strip()
+    if sales_order_doc.web_order_id and not re.fullmatch(r"[0-9]{7}", sales_order_doc.web_order_id):
+        frappe.throw("Web Order ID must consist of exactly 7 digits.")
+
+
 def validate_sales_order(sales_order_doc, event=None):
     """
     Validate the Sales Order (server-side validation trigger).
@@ -3277,6 +3286,7 @@ def validate_sales_order(sales_order_doc, event=None):
     validate_sales_order_items(sales_order_doc, event)
     validate_contact_customer_consistency(sales_order_doc, event)
     set_sales_order_sales_channel(sales_order_doc)
+    validate_sales_order_web_order_id(sales_order_doc, event)
 
 
 def report_therapeutic_oligo_sales(from_date=None, to_date=None):
