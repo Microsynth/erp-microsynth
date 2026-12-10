@@ -96,6 +96,7 @@ def disable_hot_config_in_dev():
 
         seq_config = frappe.get_doc("Sequencing Settings", "Sequencing Settings")
         seq_config.label_export_path = (seq_config.label_export_path or "").replace("/erp_share/", "/erp_share_test/")
+        seq_config.shipped_labels_export_path = (seq_config.shipped_labels_export_path or "").replace("/erp_share/", "/erp_share_test/")
         seq_config.save()
 
         print("Set test webshop...")
