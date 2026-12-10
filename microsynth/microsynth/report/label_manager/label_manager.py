@@ -30,6 +30,10 @@ def get_columns(filters):
 def get_data(filters):
     if not filters:
         return []
+    web_order_id = filters.get('web_order_id')
+    if web_order_id and (not isinstance(web_order_id, str) or not re.fullmatch(r'[0-9]{7}', web_order_id)):
+        # frappe.msgprint("Web Order ID must consist of exactly 7 digits.")
+        return []
     conditions = ""
 
     if filters.get('contact'):

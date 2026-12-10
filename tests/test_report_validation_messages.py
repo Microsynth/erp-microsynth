@@ -30,6 +30,22 @@ from microsynth.qms.report.revision_required.revision_required import get_data a
 
 
 class TestReportValidationMessages(unittest.TestCase):
+    def test_label_manager_web_order_id_format(self):
+        for web_order_id in ('L4953895', '123456', '12345678', '１２３４５６７', '1234567\n', 1234567):
+            with self.subTest(web_order_id=web_order_id):
+                database = Mock()
+                with patch.object(frappe.local, 'db', database, create=True), patch('frappe.msgprint') as message:
+                    self.assertEqual(label_manager_data({'web_order_id': web_order_id}), [])
+                    message.assert_called_once_with('Web Order ID must consist of exactly 7 digits.')
+                    database.sql.assert_not_called()
+
+        database = Mock()
+        database.sql.return_value = []
+        with patch.object(frappe.local, 'db', database, create=True), patch('frappe.msgprint') as message:
+            self.assertEqual(label_manager_data({'web_order_id': '0123456'}), [])
+            database.sql.assert_called_once()
+            message.assert_not_called()
+
     def test_invalid_document_ids(self):
         for report in (purchase_overview, sales_overview):
             with self.subTest(report=report.__module__), patch('frappe.msgprint') as message:
