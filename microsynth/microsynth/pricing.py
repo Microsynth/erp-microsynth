@@ -182,7 +182,7 @@ def change_reference_and_customer_prices_from_csv(csv_file, dry_run=True, verbos
     4. new reference rate
     5. currency
 
-    bench execute microsynth.microsynth.pricing.change_reference_and_customer_prices_from_csv --kwargs "{'csv_file': '/mnt/erp_share/Migration/price_adjustments/2026-09-29_price_adjustments.csv', 'dry_run': True, 'verbose': True}"
+    sudo bench execute microsynth.microsynth.pricing.change_reference_and_customer_prices_from_csv --kwargs "{'csv_file': '/mnt/erp_share/Migration/price_adjustments/2026-12-11_FPS_services_Staffelpreise.csv', 'dry_run': True, 'verbose': True}" > /mnt/erp_share/Migration/price_adjustments/2026-12-11_FPS_services_Staffelpreise_dry_run.log
     """
     summary = {
         'reference_prices_processed': 0,
@@ -272,7 +272,7 @@ def change_reference_and_customer_prices_from_csv(csv_file, dry_run=True, verbos
                     if verbose:
                         general_discount_str = "n/a" if not decision['general_discount_applicable'] else f"{decision['general_discount']:.2f} %"
                         print(
-                            f"Keeping Item {item_code} on Price List {price_list['name']} at {customer_rate} {currency} "
+                            f"Keeping Item {item_code} with min_qty {min_qty} on Price List {price_list['name']} at {customer_rate} {currency} "
                             f"(item discount {decision['item_discount']:.2f} %, general discount {general_discount_str})."
                         )
                     continue
@@ -291,7 +291,7 @@ def change_reference_and_customer_prices_from_csv(csv_file, dry_run=True, verbos
                     item_discount_str = "n/a" if decision['item_discount'] is None else f"{decision['item_discount']:.2f} %"
                     general_discount_str = "n/a" if not decision['general_discount_applicable'] else f"{decision['general_discount']:.2f} %"
                     print(
-                        f"{'Would change' if dry_run else 'Changed'} Item {item_code} on Price List {price_list['name']} "
+                        f"{'Would change' if dry_run else 'Changed'} Item {item_code} with min_qty {min_qty} on Price List {price_list['name']} "
                         f"from {customer_rate} to {decision['new_customer_rate']} {currency} "
                         f"(item discount {item_discount_str}, general discount {general_discount_str}, reason: {decision['reason']})."
                     )
