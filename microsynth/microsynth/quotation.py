@@ -136,6 +136,7 @@ def link_quotation_to_order(sales_order, quotation):
     # write the Quotation ID into the field Sales Order Item.prevdoc_docname
     for item in so_doc.items:
         item.prevdoc_docname = quotation
+        item.quotation_item = find_quotation_item(qtn, item)
         # Rates are taken from the Quotation
         for qtn_itm in qtn.items:
             if item.item_code == qtn_itm.item_code and item.qty >= qtn_itm.qty:
@@ -319,3 +320,20 @@ def get_sales_orders_linked_to_quotation(quotation_name):
         GROUP BY `tabSales Order`.`name`
         ORDER BY `tabSales Order`.`transaction_date` DESC
     """, quotation_name, as_dict=True)
+
+
+def find_quotation_item(quotation, item):
+    candidates = [
+        row for row in quotation.items
+        if row.item_code == item.item_code and (not row.uom or not item.uom or row.uom == item.uom)
+    ]
+    for row in candidates:
+        if row.name == item.quotation_item:
+            return row.name
+    return candidates[0].name if len(candidates) == 1 else None
+
+
+def link_sales_order_items_to_quotation(quotation, items):
+    for item in items:
+        if item.prevdoc_docname == quotation.name:
+            item.quotation_item = find_quotation_item(quotation, item)

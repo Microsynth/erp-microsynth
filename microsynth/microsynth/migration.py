@@ -19,7 +19,9 @@ from erpnextswiss.scripts.crm_tools import get_primary_customer_address
 from erpnextswiss.scripts.crm_tools import get_primary_customer_contact
 
 from microsynth.microsynth.naming_series import get_naming_series
-from microsynth.microsynth.quotation import get_contract_research_sales_managers, resolve_sales_channel_from_sales_manager
+from microsynth.microsynth.quotation import (get_contract_research_sales_managers,
+                                             resolve_sales_channel_from_sales_manager,
+                                             link_sales_order_items_to_quotation)
 from microsynth.microsynth.utils import (find_label,
                                          get_sql_list,
                                          configure_territory,
@@ -7597,3 +7599,56 @@ def fix_sales_item_default_warehouses(try_run=True):
         if not try_run:
             frappe.db.set_value("Item Default", default.name, "default_warehouse", target_warehouse)
     print(f"Item Defaults {'to be fixed' if try_run else 'fixed'}: {len(changes)}")
+
+
+def repair_quotation_item_links(quotation, apply_changes=0):
+    """
+    Preview or repair blank order-item references on one partially ordered quotation.
+    Add "apply_changes":1 to the kwargs to persist the proposed links.
+
+    bench execute microsynth.microsynth.quotation.repair_quotation_item_links --kwargs '{"quotation":"QTN-ID"}'
+    """
+    quotation_doc = frappe.get_doc("Quotation", quotation)
+    if quotation_doc.docstatus != 1 or quotation_doc.status != "Partially Ordered":
+        frappe.throw("The quotation must be submitted and Partially Ordered.")
+
+    order_items = frappe.get_all(
+        "Sales Order Item",
+        filters={"prevdoc_docname": quotation, "docstatus": 1},
+        fields=["name", "parent", "item_code", "uom", "prevdoc_docname", "quotation_item"],
+        order_by="parent, idx",
+    )
+    blank_items = [item for item in order_items if not item.quotation_item]
+    link_sales_order_items_to_quotation(quotation_doc, blank_items)
+    changes = [
+        {"sales_order": item.parent, "sales_order_item": item.name,
+         "item_code": item.item_code, "quotation_item": item.quotation_item}
+        for item in blank_items if item.quotation_item
+    ]
+    unresolved = [
+        {"sales_order": item.parent, "sales_order_item": item.name, "item_code": item.item_code}
+        for item in blank_items if not item.quotation_item
+    ]
+    status_before = quotation_doc.status
+    if cint(apply_changes) and changes:
+        for change in changes:
+            frappe.db.set_value("Sales Order Item", change["sales_order_item"],
+                                "quotation_item", change["quotation_item"])
+        quotation_doc.set_status(update=True)
+
+    return {"quotation": quotation, "applied": bool(cint(apply_changes)),
+            "status_before": status_before, "status_after": quotation_doc.status,
+            "changes": changes, "unresolved": unresolved}
+
+
+def repair_partially_ordered_quotation_item_links(apply_changes=0):
+    """
+    Preview or repair blank links on all submitted partially ordered quotations.
+    
+    bench execute microsynth.microsynth.migration.repair_partially_ordered_quotation_item_links --kwargs '{"apply_changes":0}'
+    """
+    quotations = frappe.get_all(
+        "Quotation", filters={"docstatus": 1, "status": "Partially Ordered"},
+        pluck="name", order_by="name",
+    )
+    return [repair_quotation_item_links(quotation, apply_changes) for quotation in quotations]
