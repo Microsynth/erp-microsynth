@@ -19,8 +19,8 @@
    "dt": "Employee",
    "fetch_from": null,
    "fetch_if_empty": 0,
-   "fieldname": "social_security_number",
-   "fieldtype": "Data",
+   "fieldname": "approvers_section",
+   "fieldtype": "Section Break",
    "hidden": 0,
    "hide_border": 0,
    "hide_days": 0,
@@ -110,11 +110,9 @@
    "modified_by": "Administrator",
    "module": null,
    "name": "Employee-bic",
-
    "no_copy": 0,
    "non_negative": 0,
    "options": null,
-
    "owner": "Administrator",
    "parent": null,
    "parentfield": null,
