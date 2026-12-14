@@ -16,6 +16,7 @@ class QMAnalyticalProcedure(Document):
         self.save()
         frappe.db.commit()
 
+    @frappe.whitelist()
     def get_advanced_dashboard(self):
         html = frappe.render_template("microsynth/qms/doctype/qm_analytical_procedure/advanced_dashboard.html",
             {
@@ -42,7 +43,7 @@ class QMAnalyticalProcedure(Document):
                 if len(valid_docs) == 1:
                     relating_docs.append(valid_docs[0]['name'])
                 elif len(valid_docs) > 1:
-                    frappe.log_error(f"There seem to be {len(valid_docs)} Valid versions of QM Document LIKE '{without_version}%'.", "qm_document.get_overview")
+                    frappe.log_error(message=f"There seem to be {len(valid_docs)} Valid versions of QM Document LIKE '{without_version}%'.", title="qm_document.get_overview")
                 else:
                     # no valid version -> take the highest version
                     all_versions = frappe.db.sql(f"""
@@ -55,7 +56,7 @@ class QMAnalyticalProcedure(Document):
                     if len(all_versions) > 0:
                         relating_docs.append(all_versions[0]['name'])
                     else:
-                        #frappe.log_error(f"There seem to be no QM Documents LIKE '{without_version}%' with docstatus 1.", "qm_document.get_overview")
+                        #frappe.log_error(message=f"There seem to be no QM Documents LIKE '{without_version}%' with docstatus 1.", title="qm_document.get_overview")
                         continue
         return relating_docs
 
@@ -124,14 +125,13 @@ def import_analytical_procedures(input_file_path, expected_line_length=16):
 
             # fetch QM Process
             qm_processes = frappe.get_all('QM Process', filters=[['name', 'LIKE', f'{process}%']], fields=['name'])
-            if len(qm_processes) == 1:
-                qm_process = qm_processes[0]['name']
-            elif len(qm_processes) == 0:
+            if len(qm_processes) == 0:
                 print(f"Found no QM Process for process '{process}'. Going to continue with the next Analytical Procedure.")
                 continue
             elif len(qm_processes) > 1:
                 print(f"Found the following {len(qm_processes)} QM Processes for process '{process}': {qm_processes}. Going to continue with the next Analytical Procedure.")
                 continue
+            qm_process = qm_processes[0]['name']
 
             # create a new QM Analyte if necessary
             if not frappe.db.exists('QM Analyte', analyte):

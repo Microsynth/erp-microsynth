@@ -17,17 +17,17 @@ def execute(filters=None):
 
 def get_columns():
     columns = [
-        {"label": _("Date"), "fieldname": "date", "fieldtype": "Date", "width": 80},
+        {"label": _("Date"), "fieldname": "date", "fieldtype": "Date", "width": 100},
         {"label": _("Customer"), "fieldname": "customer", "fieldtype": "Link", "options": "Customer", "width": 80},
         {"label": _("Customer name"), "fieldname": "customer_name", "fieldtype": "Data", "width": 200},
-        {"label": _("Sales Invoice"), "fieldname": "sales_invoice", "fieldtype": "Link", "options": "Sales Invoice", "width": 120},
+        {"label": _("Sales Invoice"), "fieldname": "sales_invoice", "fieldtype": "Link", "options": "Sales Invoice", "width": 150},
         {"label": _("Currency"), "fieldname": "currency", "fieldtype": "Link", "options": "Currency", "width": 70},
-        {"label": _("Net Amount"), "fieldname": "net_amount", "fieldtype": "Currency", "width": 105, 'options': 'currency'},
+        {"label": _("Net Amount"), "fieldname": "net_amount", "fieldtype": "Currency", "width": 120, 'options': 'currency'},
         #{"label": _("Type"), "fieldname": "type", "fieldtype": "Data", "width": 100},
-        {"label": _("Outstanding"), "fieldname": "outstanding", "fieldtype": "Currency", "width": 105, 'options': 'currency'},
+        {"label": _("Outstanding"), "fieldname": "outstanding", "fieldtype": "Currency", "width": 120, 'options': 'currency'},
         {"label": _("Product Type"), "fieldname": "product_type", "fieldtype": "Data", "width": 100},
         {"label": _("Status"), "fieldname": "status", "fieldtype": "Data", "width": 100},
-        {"label": _("Reference"), "fieldname": "reference", "fieldtype": "Link", "options": "Sales Invoice", "width": 120},
+        {"label": _("Reference"), "fieldname": "reference", "fieldtype": "Link", "options": "Sales Invoice", "width": 150},
         {"label": _("Credit Account"), "fieldname": "credit_account", "fieldtype": "Link", "options": "Credit Account", "width": 100},
         {"label": _("Account Type"), "fieldname": "account_type", "fieldtype": "Data", "width": 95},
         {"label": _("Territory"), "fieldname": "territory", "fieldtype": "Link", "options": "Territory", "width": 200},
@@ -102,7 +102,7 @@ def get_data(filters, short=False, add_print_format=True):
             if validate_credit_account_customer(account, customer=customer_id):
                 credit_accounts.append(account)
             else:
-                frappe.log_error(f"The selected Credit Account {account} does not belong to the selected Customer {customer_id}.", "Customer Credits Report")
+                frappe.log_error(message=f"The selected Credit Account {account} does not belong to the selected Customer {customer_id}.", title="Customer Credits Report")
 
         if len(credit_accounts) == 0:
             frappe.throw(f"None of the selected Credit Accounts ({', '.join(credit_accounts)}) belong to the selected Customer {customer_id}. Cannot generate report.", "Customer Credits Report")
@@ -257,7 +257,7 @@ def get_data(filters, short=False, add_print_format=True):
             print_format['header'] = letter_head.content
             print_format['customer_address'] = frappe.render_template("microsynth/templates/includes/address.html", {'contact': customer.invoice_to, 'address': address, 'customer_name': customer.customer_name })
             print_format['footer'] = letter_head.footer
-            #frappe.log_error(print_format['footer'], "print_format['footer']")
+            #frappe.log_error(message=print_format['footer'], title="print_format['footer']")
             print_format['currency'] = filters.get('currency') or customer.default_currency or data[0]['currency']
             remaining_credit = 0
             for row in data:
@@ -520,7 +520,7 @@ def download_balance_sheet_pdf(credit_account_id, from_date, to_date):
         "closing_balance": data.get("closing_balance"),
         "transactions": data.get("transactions")
     }
-    #frappe.log_error(context, "Balance Sheet Context")
+    #frappe.log_error(message=context, title="Balance Sheet Context")
 
     # Load print format definition
     print_format_doc = frappe.get_doc("Print Format", "Credit Account Balance Sheet")

@@ -3,11 +3,14 @@
 
 from __future__ import unicode_literals
 import os
+import subprocess
 import frappe
 from frappe import _
 import json
+from frappe.desk.form.load import get_attachments
 from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from microsynth.microsynth.naming_series import get_naming_series
+from microsynth.microsynth.utils import get_document_printer, get_physical_path, create_pdf_attachment
 from datetime import datetime
 
 
@@ -19,17 +22,17 @@ def execute(filters=None):
 
 def get_columns():
     return [
-        {"label": _("Sales Order"), "fieldname": "sales_order", "fieldtype": "Link", "options": "Sales Order", "width": 120},
-        {"label": _("Web ID"), "fieldname": "web_order_id_html", "fieldtype": "Data", "width": 70},
-        {"label": _("Punchout"), "fieldname": "is_punchout", "fieldtype": "Check", "width": 75},
-        {"label": _("Customer"), "fieldname": "customer", "fieldtype": "Link", "options": "Customer", "width": 70},
+        {"label": _("Sales Order"), "fieldname": "sales_order", "fieldtype": "Link", "options": "Sales Order", "width": 170},
+        {"label": _("Web ID"), "fieldname": "web_order_id_html", "fieldtype": "Data", "width": 90},
+        {"label": _("Punchout"), "fieldname": "is_punchout", "fieldtype": "Check", "width": 90},
+        {"label": _("Customer"), "fieldname": "customer", "fieldtype": "Link", "options": "Customer", "width": 90},
         {"label": _("Customer name"), "fieldname": "customer_name", "fieldtype": "Data", "width": 150},
-        {"label": _("Contact"), "fieldname": "contact", "fieldtype": "Link", "options": "Contact", "width": 60},
+        {"label": _("Contact"), "fieldname": "contact", "fieldtype": "Link", "options": "Contact", "width": 80},
         {"label": _("Contact name"), "fieldname": "contact_name", "fieldtype": "Data", "width": 150},
-        {"label": _("Date"), "fieldname": "date", "fieldtype": "Date", "width": 80},
+        {"label": _("Date"), "fieldname": "date", "fieldtype": "Date", "width": 100},
         {"label": _("Item"), "fieldname": "item_code", "fieldtype": "Link", "options": "Item", "width": 200, "align": "left"},
-        {"label": _("Qty"), "fieldname": "qty", "fieldtype": "Integer", "width": 50},
-        {"label": _("Additional Items"), "fieldname": "additional_items", "fieldtype": "Data", "width": 250},
+        {"label": _("Qty"), "fieldname": "qty", "fieldtype": "Integer", "width": 60},
+        {"label": _("Additional Items"), "fieldname": "additional_items", "fieldtype": "Data", "width": 240},
         # {"label": _("Range"), "fieldname": "range", "fieldtype": "Data", "width": 80},
         # {"label": _("Prefix"), "fieldname": "prefix", "fieldtype": "Data", "width": 60},
         {"label": _("Comment"), "fieldname": "comment", "fieldtype": "Data", "width": 350, "align": "left"},
@@ -53,7 +56,7 @@ def get_data(filters=None):
                 WHEN `tabSales Order`.`web_order_id` IS NOT NULL
                     AND `tabSales Order`.`web_order_id` != ''
                 THEN CONCAT(
-                    '<a href="/desk#query-report/Sales Document Overview?web_order_id=',
+                    '<a href="/app/query-report/Sales Document Overview?web_order_id=',
                     `tabSales Order`.`web_order_id`,
                     '" target="_blank">',
                     `tabSales Order`.`web_order_id`,
@@ -129,7 +132,7 @@ def write_assignment_file(data):
     assignment_file = "{path}/{sales_order}.tab".format(path = path, sales_order=data["sales_order"])
     if os.path.exists(assignment_file):
         message = "<b>Sequencing label assignment file already exists:</b><br>" + assignment_file
-        frappe.log_error(message, "Open label orders.write_assignment_file")
+        frappe.log_error(message=message, title="Open label orders.write_assignment_file")
         frappe.throw(message)
     else:
         file = open(assignment_file, "w")
@@ -159,15 +162,24 @@ def pick_labels_without_timeout(sales_order, from_barcode, to_barcode, number_le
                     sales_order=sales_order,
                     from_barcode=from_barcode,
                     to_barcode=to_barcode,
-                    number_length=number_length)
-        return f"Need to process {number_of_labels} Labels. Please wait a few minutes, go to the Sales Order {sales_order}, open the Delivery Note and print it."
+                    number_length=number_length,
+                    user=frappe.session.user)
+        return {
+            "delivery_note": None,
+            "printed": False,
+            "printer": get_document_printer(frappe.session.user),
+            "print_error": None,
+            "download_delivery_note": False,
+            "message": f"Need to process {number_of_labels} Labels. The Delivery Note will be printed automatically when the job finishes.",
+            "status": "queued"
+        }
     else:
-        dn_name = pick_labels(sales_order, from_barcode, to_barcode, number_length)
+        dn_name = pick_labels(sales_order, from_barcode, to_barcode, number_length, user=frappe.session.user)
         return dn_name
 
 
 @frappe.whitelist()
-def pick_labels(sales_order, from_barcode, to_barcode, number_length):
+def pick_labels(sales_order, from_barcode, to_barcode, number_length, user=None):
     # set flag to prevent running duplicate
     frappe.db.set_value("Sequencing Settings", "Sequencing Settings", "flag_picking_labels", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     frappe.db.commit()
@@ -216,11 +228,42 @@ def pick_labels(sales_order, from_barcode, to_barcode, number_length):
     if len(dn_content.items) == 0:
         frappe.throw(f"Cannot create Delivery Note for {sales_order}. There are no Items left to deliver.")
 
+    barcode_range = f"{from_barcode}-{to_barcode}"
+    for dn_item in dn_content.items:
+        if dn_item.item_code == item:
+            dn_item.item_name = f"{dn_item.item_name} [{barcode_range}]"
+
     dn = frappe.get_doc(dn_content)
     dn.naming_series = get_naming_series("Delivery Note", company)
     dn.insert()
+    frappe.db.commit()
     dn.submit()
     frappe.db.commit()
+
+    create_pdf_attachment("Delivery Note", dn.name, print_format="Delivery Note", title=dn.name, no_letterhead=False)
+
+    attachments = get_attachments("Delivery Note", dn.name)
+    fid = None
+    for a in attachments:
+        if a.get('file_url', '').endswith('.pdf'):
+            fid = a['name']
+
+    printer = get_document_printer(user)
+    printed = False
+    print_error = None
+    if printer and fid:
+        path = get_physical_path(fid)
+        command = ["lp", path, "-d" ] + printer.split(" ") + ["-o", "sides=two-sided-long-edge"]
+        try:
+            subprocess.run(command, check=True)
+            printed = True
+        except subprocess.CalledProcessError as err:
+            print_error = str(err)
+            frappe.log_error(message=f"Printing of Delivery Note {dn.name} failed: {str(err)}", title="open_label_orders.pick_labels")
+    elif not printer:
+        print_error = "No document printer configured"
+    else:
+        print_error = "No PDF attachment found"
 
     assignment_data = {
             "person_id": contact,
@@ -238,8 +281,15 @@ def pick_labels(sales_order, from_barcode, to_barcode, number_length):
     frappe.db.set_value("Sequencing Settings", "Sequencing Settings", "flag_picking_labels", None)
     frappe.db.commit()
 
-    # return print format
-    return dn.name
+    return {
+        "delivery_note": dn.name,
+        "printed": printed,
+        "printer": printer,
+        "print_error": print_error,
+        "download_delivery_note": not printer,
+        "message": None,
+        "status": "printed" if printed else "created"
+    }
 
 
 @frappe.whitelist()
@@ -291,7 +341,7 @@ def download_delivery_note(dn):
     """
     Download the delivery note as a PDF.
     """
-    from frappe.utils.pdf import get_pdf
+    # from frappe.utils.pdf import get_pdf
 
     # # Option 1: manual rendering with microsynth/templates/pages/print.html
     # #           TODO: there is an issue with code duplication of the CSS styles between
@@ -302,7 +352,6 @@ def download_delivery_note(dn):
     # raw_html = frappe.get_value('Print Format', 'Delivery Note', 'html')
     # # create html
     # css_html = f"<style>{css}</style>{raw_html}"
-
 
     # rendered_html = frappe.render_template(
     #     css_html,

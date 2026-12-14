@@ -24,7 +24,7 @@ def make_quotation(contact_name):
         msg = f"WARNING: Contact.links has length {len(contact.links)} for Contact {contact_name} "\
             f"and Quotation {doc.name}. Took contact.links[0].link_name for Quotation.party_name "\
             f"but might be wrong. Please check Contact {contact_name} and Quotation {doc.name}."
-        frappe.log_error(msg, 'microsynth.quotation.make_quotation')
+        frappe.log_error(message=msg, title='microsynth.quotation.make_quotation')
 
     doc.contact_person = contact_name
     doc.contact_display = contact.full_name
@@ -128,7 +128,7 @@ def link_quotation_to_order(sales_order, quotation):
             })
             new_comment.insert(ignore_permissions=True)
         except Exception as err:
-            frappe.log_error(err, "quotation.link_quotation_to_order")
+            frappe.log_error(message=err, title="quotation.link_quotation_to_order")
 
     sales_channel = "Contract Research" if _sales_manager_is_contract_research(qtn.sales_manager) else "Sales"
     so_doc.sales_channel = sales_channel
@@ -143,6 +143,12 @@ def link_quotation_to_order(sales_order, quotation):
                 item.parent = so_doc.name
                 break
         item.save()
+
+    # Preserve the overall discount configuration from the Quotation.
+    so_doc.additional_discount_percentage = qtn.additional_discount_percentage or 0
+    so_doc.discount_amount = qtn.discount_amount or 0
+    so_doc.base_discount_amount = qtn.base_discount_amount or 0
+
     so_doc.save()  # necessary to update item amount, order total etc.
     return so_doc.name
 
@@ -185,8 +191,24 @@ def validate_item_sales_status(doc, event=None):
 
 
 def validate_default_company(doc, event=None):
+    if getattr(doc, "amended_from", None):
+        predecessor_company = frappe.db.get_value("Quotation", doc.amended_from, "company")
+        if predecessor_company:
+            doc.company = predecessor_company
+            return
+
     if not doc.customer or not doc.company:
         frappe.throw("Customer and Company must be set.")
+
+    if doc.shipping_address_name:
+        shipping_country = frappe.get_value("Address", doc.shipping_address_name, "country")
+        if shipping_country and shipping_country not in {"Switzerland", "Germany", "Austria", "France", "Liechtenstein"}:
+            product_type = doc.get("product_type") or getattr(doc, "product_type", None)
+
+            if product_type == "Oligos" and doc.company != "Microsynth AG":
+                frappe.throw(
+                    f"<b>Oligo</b> Quotations for shipping country <b>{shipping_country}</b> must be issued by <b>Microsynth AG</b>."
+                )
 
     customer = frappe.get_doc("Customer", doc.customer)
 
@@ -248,6 +270,29 @@ def resolve_sales_channel_from_sales_manager(sales_manager, contract_research_sa
 def _sales_manager_is_contract_research(sales_manager, contract_research_sales_managers=None):
     """Return True if the sales manager is assigned to QM process 1.4 Contract Research."""
     return resolve_sales_channel_from_sales_manager(sales_manager, contract_research_sales_managers) == "Contract Research"
+
+
+def set_sales_order_sales_channel(sales_order_doc):
+    """Ensure linked CR quotations classify the order regardless of their stored channel."""
+    quotation_names = sorted({
+        item.prevdoc_docname for item in sales_order_doc.items if item.prevdoc_docname
+    })
+    if not quotation_names:
+        return
+
+    quotations = frappe.db.get_all(
+        "Quotation",
+        filters={"name": ["in", quotation_names]},
+        fields=["sales_manager"],
+    )
+    contract_research_sales_managers = get_contract_research_sales_managers()
+    if any(
+        resolve_sales_channel_from_sales_manager(
+            quotation.get("sales_manager"), contract_research_sales_managers
+        ) == "Contract Research"
+        for quotation in quotations
+    ):
+        sales_order_doc.sales_channel = "Contract Research"
 
 
 def quotation_on_submit(doc, event=None):

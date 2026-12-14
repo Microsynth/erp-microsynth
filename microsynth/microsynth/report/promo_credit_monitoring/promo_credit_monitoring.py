@@ -58,15 +58,18 @@ def get_data(filters):
     campaign = filters.get("promo_campaign")
 
     if not campaign:
-        frappe.throw("Promo Campaign is required.")
+        frappe.msgprint("Promo Campaign is required.")
+        return []
     if campaign not in PROMO_CAMPAIGNS:
-        frappe.throw(f"Unknown Promo Campaign: {campaign}")
+        frappe.msgprint(f"Unknown Promo Campaign: {campaign}")
+        return []
 
     from_date = filters.get("from_date")
     to_date = filters.get("to_date")
 
     if not from_date or not to_date:
-        frappe.throw("From Date and To Date are required.")
+        frappe.msgprint("From Date and To Date are required.")
+        return []
 
     credit_item_code = frappe.get_value(
         "Microsynth Settings",
@@ -74,7 +77,8 @@ def get_data(filters):
         "credit_item"
     )
     if not credit_item_code:
-        frappe.throw(f"No Item found for campaign '{campaign}'")
+        frappe.msgprint(f"No Item found for campaign '{campaign}'")
+        return []
 
     config = PROMO_CAMPAIGNS[campaign]
     product_type = config["product_type"]

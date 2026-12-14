@@ -30,6 +30,7 @@ class QMReview(Document):
         return
 
 
+    @frappe.whitelist()
     def reject(self):
         # invalidate document
         update_status(self.document_name, "Invalid")
@@ -88,7 +89,7 @@ def assign(doc, reviewer):
     add({
         'doctype': "QM Review",
         'name': doc,
-        'assign_to': reviewer,
+        'assign_to': [reviewer],
         'notify': True
     })
     return

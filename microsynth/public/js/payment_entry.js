@@ -191,8 +191,13 @@ function expense(frm) {
 }
 
 function quick_expense(frm) {
+    if (frm.is_new() || frm.is_dirty()) {
+        frappe.msgprint(__("Please save your unsaved changes first."));
+        return;
+    }
     frappe.call({
         'method':"microsynth.microsynth.utils.deduct_and_close",
+        'freeze': true,
         'args':{
             'payment_entry': frm.doc.name,
             'account': locals.account_matrix[frm.doc.company].expense,
@@ -497,19 +502,13 @@ function allocate_avis(frm) {
         },
         'primary_action_label': __('OK'),
         'title': __('Allocate Avis'),
+        'size': 'extra-large',
         'secondary_action': function() {
             /* reset styles */
             try { document.head.removeChild(styleSheet); } catch {}
         }
     });
     d.show();
-
-    setTimeout(function () {
-        var modals = document.getElementsByClassName("modal-dialog");
-        if (modals.length > 0) {
-            modals[modals.length - 1].style.width = "1000px";
-        }
-    }, 300);
 }
 
 function recalc_allocation(d) {

@@ -49,10 +49,8 @@ class QMLogBook(Document):
             self.save()
             frappe.db.commit()
 
-    def on_cancel(self):
+    def before_cancel(self):
         self.status = "Cancelled"
-        self.save()
-        frappe.db.commit()
 
 
 def get_next_due_date(log_book_entry_id):
@@ -109,6 +107,11 @@ def can_approve_qm_logbook_entry(document_type, regulatory_classification, user_
         return True
     user_roles = set(user_roles or [])
     return regulatory_classification == "GMP" and "QAU" in user_roles
+
+
+@frappe.whitelist()
+def is_qmcs_gmp(qmcs_name):
+    return frappe.db.get_value("QM Computerised System", qmcs_name, "regulatory_classification") == "GMP"
 
 
 @frappe.whitelist()
@@ -174,7 +177,7 @@ def print_instrument_certification_label(qm_log_book_entry_id):
         }
         content = frappe.render_template("microsynth/templates/includes/instrument_certification_label_brady.html", label_data)
         if printer:
-            #frappe.log_error(f"DEBUG: Printing label for QM Log Book Entry '{qm_log_book_entry_id}' on printer '{printer.name}' with IP {printer.ip} and port {printer.port}. Content:\n{content}\n\n{raw_next_due_date=}, {next_due_date=}", "labels.print_instrument_certification_label")
+            #frappe.log_error(message=f"DEBUG: Printing label for QM Log Book Entry '{qm_log_book_entry_id}' on printer '{printer.name}' with IP {printer.ip} and port {printer.port}. Content:\n{content}\n\n{raw_next_due_date=}, {next_due_date=}", title="labels.print_instrument_certification_label")
             print_raw(printer.ip, printer.port, content + "\n")  # Added newline to ensure the printer processes the content
             return {
                 "success": True,
@@ -187,7 +190,7 @@ def print_instrument_certification_label(qm_log_book_entry_id):
             }
     except Exception as err:
         msg = f"Error printing {qm_log_book_doc.entry_type} label for QM Instrument '{qm_instrument_id}': {err}"
-        frappe.log_error(f"{msg}\n{traceback.format_exc()}", "labels.print_instrument_certification_label")
+        frappe.log_error(message=f"{msg}\n{traceback.format_exc()}", title="labels.print_instrument_certification_label")
         return {
             "success": False,
             "message": f"Error printing {qm_log_book_doc.entry_type} label for QM Instrument '{qm_instrument_id}': {err}"
@@ -424,7 +427,7 @@ def import_log_book_entries(verbose=False):
 
         except Exception as e:
             msg = f"{fname}: {str(e)}"
-            frappe.log_error(msg, "QM Log Book Import")
+            frappe.log_error(message=msg, title="QM Log Book Import")
             if verbose:
                 print(msg)
             _move_to_error_folder(fname, msg)

@@ -65,6 +65,8 @@ def issue_material(company, user, items):
 
         # Create Stock Entry
         stock_entry = frappe.new_doc("Stock Entry")
+        stock_entry.posting_date = frappe.utils.nowdate()
+        stock_entry.posting_time = frappe.utils.nowtime()
         stock_entry.stock_entry_type = "Material Issue"
         stock_entry.company = company
         stock_entry.owner = user
@@ -98,6 +100,7 @@ def issue_material(company, user, items):
             }
             if batch_no:
                 row["batch_no"] = batch_no
+                row["use_serial_batch_fields"] = 1
 
             stock_entry.append("items", row)
 

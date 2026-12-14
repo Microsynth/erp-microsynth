@@ -10,15 +10,69 @@ from microsynth.microsynth.utils import user_has_role
 from microsynth.qms.doctype.qm_action.qm_action import assign_and_notify
 
 
+def _references(doc):
+    return tuple(
+        tuple(row.get(field) for row in doc.get(table) or [])
+        for table, field in (
+            ("qm_documents", "qm_document"),
+            ("customers", "customer"),
+            ("instruments", "qm_instrument"),
+            ("computerised_systems", "qm_computerised_system"),
+        )
+    )
+
+
 class QMChange(Document):
+    def validate(self):
+        self.validate_impact_answers()
+        old_doc = self.get_doc_before_save()
+        if old_doc and _references(self) == _references(old_doc):
+            return
+        if not old_doc and not any(self.get(field) for field in (
+            "qm_documents", "customers", "instruments", "computerised_systems"
+        )):
+            return
+
+        if (
+            self.status in {"Closed", "Cancelled"}
+            or (old_doc and old_doc.status in {"Closed", "Cancelled"})
+            or (
+                frappe.session.user != (old_doc.created_by if old_doc else self.created_by)
+                and not user_has_role(frappe.session.user, "QAU")
+            )
+        ):
+            frappe.throw("Only the QM Change Creator or QAU can edit References before closure.", frappe.PermissionError)
+
+    def before_update_after_submit(self):
+        self.validate_impact_answers()
+
+    def validate_impact_answers(self):
+        old_doc = self.get_doc_before_save()
+        restricted_states = {"Assessment & Classification", "Planning", "Implementation"}
+        if self.status not in restricted_states and (
+            not old_doc or old_doc.status not in restricted_states
+        ):
+            return
+
+        def answers(doc):
+            return sorted(
+                (row.get("name") or "", row.get("qm_change_impact") or "", row.get("impact_answer"))
+                for row in (doc.get("impact") or []) if row.get("impact_answer")
+            ) if doc else []
+
+        if answers(self) != answers(old_doc) and not user_has_role(frappe.session.user, "QAU"):
+            frappe.throw("Only QAU can modify Impact Assessment Answers in Assessment & Classification, Planning or Implementation.", frappe.PermissionError)
+
     def on_submit(self):
         self.status = "Created"
         self.save()
 
+    @frappe.whitelist()
     def set_in_approval(self, in_approval):
         self.in_approval = in_approval
         self.save()
 
+    @frappe.whitelist()
     def get_classification_wizard(self, visible):
         html = frappe.render_template("microsynth/qms/doctype/qm_change/classification_wizard.html",
             {
@@ -27,6 +81,7 @@ class QMChange(Document):
             })
         return html
 
+    @frappe.whitelist()
     def get_advanced_dashboard(self):
         assessments = frappe.db.sql(f"""
             SELECT
@@ -72,6 +127,7 @@ class QMChange(Document):
             })
         return html
 
+    @frappe.whitelist()
     def fill_impact_table(self):
         impacts = frappe.db.get_all("QM Change Impact", fields=['name'])
         if len(self.impact) < 1:
@@ -83,12 +139,14 @@ class QMChange(Document):
             self.save()
             frappe.db.commit()
 
+    @frappe.whitelist()
     def are_all_impacts_answered(self):
         for potential_impact in self.impact:
             if not potential_impact.impact_answer:
                 return False
         return True
 
+    @frappe.whitelist()
     def has_impact(self):
         for potential_impact in self.impact:
             if potential_impact.impact_answer == 'yes':
@@ -318,7 +376,7 @@ def get_cc_impact_assessments(qm_change):
             AND `tabQM Impact Assessment`.`document_name` = "{qm_change}"
             AND `tabQM Impact Assessment`.`status` != "Cancelled"
         ;""", as_dict=True)
-    #frappe.log_error(f"{qm_change=}\n{impact_assessments=}")
+    #frappe.log_error(message=f"{qm_change=}\n{impact_assessments=}", title="")
     #return []
     return impact_assessments
 

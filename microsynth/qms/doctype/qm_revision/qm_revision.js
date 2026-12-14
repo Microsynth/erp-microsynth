@@ -68,8 +68,9 @@ frappe.ui.form.on('QM Revision', {
 
 
 function sign() {
-    cur_frm.set_value("revisor", frappe.session.user);
-    cur_frm.save().then(function() {
+    cur_frm.set_value("revisor", frappe.session.user).then(function() {
+        return cur_frm.is_dirty() ? cur_frm.save() : Promise.resolve();
+    }).then(function() {
         frappe.prompt([
                 {'fieldname': 'password', 'fieldtype': 'Password', 'label': __('Approval Password'), 'reqd': 1}  
             ],
@@ -85,8 +86,7 @@ function sign() {
                     "callback": function(response) {
                         if (response.message) {
                             // positive response: signature correct, open document
-                            window.open("/" 
-                                + frappe.utils.get_form_link(cur_frm.doc.document_type, cur_frm.doc.document_name)
+                            window.open(frappe.utils.get_form_link(cur_frm.doc.document_type, cur_frm.doc.document_name)
                                 /* + "?dt=" + (new Date()).getTime()*/, "_self");
                         }
                     }
@@ -106,12 +106,14 @@ function change_revisor(frm) {
              'fieldtype': 'Link',
              'label': __('New Revisor'),
              'reqd': 1,
-             'options': 'User'
+             'options': 'User',
+             'get_query': get_system_user_query()
             }
         ],
         function(values){
-            cur_frm.set_value("revisor", values.new_revisor);
-            cur_frm.save().then(function() {
+            cur_frm.set_value("revisor", values.new_revisor).then(function() {
+                return cur_frm.is_dirty() ? cur_frm.save() : Promise.resolve();
+            }).then(function() {
                 // assign QM Revision to new revisor
                 frappe.call({
                     'method': 'microsynth.qms.doctype.qm_revision.qm_revision.assign',

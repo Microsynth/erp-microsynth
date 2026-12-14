@@ -5,6 +5,11 @@ const document_types_with_review = ['SOP', 'FLOW', 'QMH'];
 
 
 frappe.ui.form.on('QM Document', {
+    setup: function(frm) {
+        // remove Menu > Duplicate and disable Shift + D
+        frm.meta.allow_copy = true;
+        frm.copy_doc = () => false;
+    },
     refresh: function(frm) {
         // fresh document: add creation tags
         if (frm.doc.__islocal) {
@@ -117,6 +122,7 @@ frappe.ui.form.on('QM Document', {
 
         // allow review when document is on created with an attachment
         if ((["Created"].includes(frm.doc.status))
+            && (isQAU || frappe.session.user === frm.doc.created_by)
             && (!frm.doc.reviewed_on)
             && (!frm.doc.reviewed_by)
             && ((cur_frm.attachments)
@@ -295,7 +301,7 @@ frappe.ui.form.on('QM Document', {
 
         // remove attach file depending on status
         if (!["Draft"].includes(frm.doc.status)) {
-            var attach_btns = document.getElementsByClassName("add-attachment");
+            var attach_btns = document.getElementsByClassName("add-attachment-btn");
             for (var i = 0; i < attach_btns.length; i++) {
                 attach_btns[i].style.visibility = "hidden";
             }
@@ -322,10 +328,6 @@ frappe.ui.form.on('QM Document', {
                 ]
             };
         };
-
-        // remove Menu > Duplicate
-        var target ="span[data-label='" + __("Duplicate") + "']";
-        $(target).parent().parent().remove();
 
     },
     document_type: function(frm) {
@@ -401,7 +403,19 @@ function clear_review(frm) {
 
 function request_review() {
     frappe.prompt([
-        {'fieldname': 'reviewer', 'fieldtype': 'Link', 'label': __('Reviewer'), 'options':'User', 'reqd': 1},
+        {
+            'fieldname': 'reviewer',
+            'fieldtype': 'Link',
+            'label': __('Reviewer'),
+            'options': 'User',
+            'reqd': 1,
+            'get_query': function() {
+                return {
+                    query: 'microsynth.qms.doctype.qm_document.qm_document.reviewer_query',
+                    filters: {qm_document: cur_frm.doc.name}
+                };
+            }
+        },
         {'fieldname': 'due_date', 'fieldtype': 'Date', 'label': __('Due date'), 'reqd': 1}
     ],
     function(values){
@@ -430,7 +444,14 @@ function request_review() {
 
 function request_revision() {
     frappe.prompt([
-        {'fieldname': 'revisor', 'fieldtype': 'Link', 'label': __('Revisor'), 'options':'User', 'reqd': 1},
+        {
+            'fieldname': 'revisor',
+            'fieldtype': 'Link',
+            'label': __('Revisor'),
+            'options': 'User',
+            'reqd': 1,
+            'get_query': get_system_user_query()
+        },
         {'fieldname': 'due_date', 'fieldtype': 'Date', 'label': __('Due date'), 'reqd': 1}
     ],
     function(values){
@@ -497,8 +518,9 @@ function sign_creation() {
         ],
         function(values){
             // set the created_on date to the current date
-            cur_frm.set_value("created_on", frappe.datetime.get_today());
-            cur_frm.save().then(function() {
+            cur_frm.set_value("created_on", frappe.datetime.get_today()).then(function() {
+                return cur_frm.is_dirty() ? cur_frm.save() : Promise.resolve();
+            }).then(function() {
                 // check password and if correct, submit
                 frappe.call({
                     'method': 'microsynth.qms.signing.sign',
@@ -592,7 +614,7 @@ function reject() {
 
 
 function create_training_request(user_name, due_date) {
-    frappe.call({
+    return frappe.call({
         'method': 'microsynth.qms.doctype.qm_training_record.qm_training_record.create_training_record',
         'args': {
             'trainee': user_name,
@@ -636,12 +658,25 @@ function request_training_prompt(trainees) {
         },
         { 'fieldname': 'due_date', 'fieldtype': 'Date', 'label': __('Due date'), 'reqd': 1 }
     ],
-    function(values){
-        for (var i = 0; i < values.trainees.length; i++) {
-            if (values.trainees[i].user_name) {
-                create_training_request(values.trainees[i].user_name, values.due_date);
-            }
+    async function(values){
+        if (values.due_date < frappe.datetime.get_today()) {
+            frappe.throw(__('Due date cannot be in the past.'));
         }
+        frappe.dom.freeze(__('Creating QM Training Records. Please wait...'));
+        try {
+            for (var trainee of values.trainees) {
+                if (trainee.user_name) {
+                    await create_training_request(trainee.user_name, values.due_date);
+                }
+            }
+        } finally {
+            frappe.dom.unfreeze();
+        }
+        frappe.msgprint({
+            title: __('Training requested'),
+            message: __('All QM Training Records have been created successfully.'),
+            indicator: 'green'
+        });
     },
     __('Add or delete Trainees if necessary'),
     __('Request training')
@@ -770,22 +805,28 @@ function change_creator() {
              'fieldtype': 'Link',
              'label': __('New Creator'),
              'reqd': 1,
-             'options': 'User'
+             'options': 'User',
+             'get_query': get_system_user_query()
             }
         ],
         function(values){
             cur_frm.set_value("created_by", values.new_creator);
-            cur_frm.save_or_update();
-            // notify the new creator
-            frappe.call({
-                'method': 'microsynth.qms.doctype.qm_document.qm_document.notify_new_creator',
-                'args': {
-                    'qm_document': cur_frm.doc.name,
-                    'new_creator': values.new_creator
-                },
-                'callback': function(response) {
-                    cur_frm.reload_doc();
+            cur_frm.save("Save", function(response) {
+                if (!response || response.exc || !response.docs || !response.docs.some(doc =>
+                    doc.doctype === "QM Document" && doc.name === cur_frm.doc.name && doc.created_by === values.new_creator
+                )) {
+                    return;
                 }
+                frappe.call({
+                    'method': 'microsynth.qms.doctype.qm_document.qm_document.notify_new_creator',
+                    'args': {
+                        'qm_document': cur_frm.doc.name,
+                        'new_creator': values.new_creator
+                    },
+                    'callback': function(response) {
+                        cur_frm.reload_doc();
+                    }
+                });
             });
         },
         __('Set new creator'),

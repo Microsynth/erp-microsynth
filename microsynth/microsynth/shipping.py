@@ -119,8 +119,8 @@ def get_shipping_item(items):
 def create_receiver_address_lines(customer_name, contact, address):
     '''creates a list of strings that represent the sequence of address lines of the receiver'''
 
-    if contact: contact_doc = frappe.get_doc("Contact", contact)
-    if address: address_doc = frappe.get_doc("Address", address)
+    contact_doc = frappe.get_doc("Contact", contact) if contact else None
+    address_doc = frappe.get_doc("Address", address) if address else None
 
     rec_adr_lines = []
     if address and address_doc.overwrite_company:
@@ -523,7 +523,7 @@ def parse_delivery_datetime(response_json: dict):
                         return datetime.strptime(date_str + time_str, "%Y%m%d%H%M%S")
     except Exception as e:
         msg = f"Error parsing delivery datetime: {e}\nRaw response:\n{json.dumps(response_json, indent=2)}"
-        frappe.log_error(msg, title="UPS Delivery Date Parsing Error")
+        frappe.log_error(message=msg, title="UPS Delivery Date Parsing Error")
         print(msg)
     return None
 

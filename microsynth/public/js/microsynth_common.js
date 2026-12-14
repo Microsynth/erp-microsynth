@@ -1,5 +1,18 @@
 /* common functions */
 
+function get_system_user_query(exclude_user) {
+    return function() {
+        const filters = {};
+        if (exclude_user) {
+            filters.exclude_user = exclude_user;
+        }
+        return {
+            query: 'microsynth.qms.queries.system_user_query',
+            filters: filters
+        };
+    };
+}
+
 // naming series automation
 function prepare_naming_series(frm) {
     locals.naming_series_map = null;
@@ -32,27 +45,37 @@ window.onload = async function () {
     await sleep(1000);
     var navbars = document.getElementsByClassName("navbar");
     if (navbars.length > 0) {
-        if (window.location.hostname.includes("erp-test") || (window.location.hostname.includes("localhost"))) {
+        if (window.location.hostname.includes("erp-test")
+            || (window.location.hostname.includes("erp2025"))
+            || (window.location.hostname.includes("localhost"))
+            || (window.location.hostname.includes("192.0.0.90"))) {
             navbars[0].style.backgroundColor = "#e65023";
         }
     }
 }
 
-// access protection of the file manager
-$(document).ready(function() {
-    // access protection: user shall not go to the file manager
-    if (!frappe.user.has_role("System Manager")) {
-        if ((window.location.href.includes("/desk#List/File/")) || (window.location.href.includes("/desk#Form/File/"))) {
-            window.location.replace("/desk");
-        }
-    }
-    // disable stop_drop handler by default - i.e. on each access, potentially lingering stop_drops are disabled
-    // window.removeEventListener("drop", stop_drop, true); // disabled because this trigger only works once and not on each document refresh
-});
 
 function sleep(milliseconds) {
    return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
+
+function hide_quotation_create_buttons_on_customer_dashboards() {
+    const form_dashboard = frappe.ui?.form?.Dashboard;
+    if (!form_dashboard || form_dashboard.prototype.microsynth_quotation_button_patched) {
+        return;
+    }
+    const after_refresh = form_dashboard.prototype.after_refresh;
+    form_dashboard.prototype.after_refresh = function () {
+        after_refresh.call(this);
+        if (["Contact", "Customer"].includes(this.frm.doctype)) {
+            this.links_area.body
+                .find('.btn-new[data-doctype="Quotation"]')
+                .addClass("hidden");
+        }
+    };
+    form_dashboard.prototype.microsynth_quotation_button_patched = true;
+}
+hide_quotation_create_buttons_on_customer_dashboards();
 
 // hide chart buttons on reports
 function hide_chart_buttons() {
@@ -88,7 +111,7 @@ function hide_in_words() {
 function access_protection() {
     // disable all attachments
     var styleSheet = document.createElement("style");
-    styleSheet.innerText = ".attachment-row .close { display: none !important; }";
+    styleSheet.innerText = ".attachment-row .remove-btn { display: none !important; }";
     document.head.appendChild(styleSheet);
 }
 
@@ -97,15 +120,6 @@ function remove_access_protection() {
     $('style').remove();
 }
 
-// QM Documents: remove action button for list and report to prevent illegal actions
-if (window.location.href.includes("/desk#List/QM%20Document/")) {
-    var css = ".btn-primary.dropdown-toggle { display: none; }";
-    var head = document.head || document.getElementsByTagName('head')[0];
-    var style = document.createElement('style');
-    head.appendChild(style);
-    style.type = 'text/css';
-    style.appendChild(document.createTextNode(css));
-}
 
 function force_cancel(dt, dn) {
     frappe.confirm(
@@ -127,18 +141,6 @@ function force_cancel(dt, dn) {
             // no: do nothing
         }
     );
-}
-
-// Add the clear button. Call this function in the onload trigger of doctype_list.js
-function add_clear_button() {
-    var filter_bar = document.getElementsByClassName("page-form");
-    var btn_clear = document.createElement("div");
-    btn_clear.setAttribute('class', 'form-group frappe-control input-max-width col-md-2');
-    btn_clear.innerHTML = "<button id='btn_clear' class='btn text-muted'>Clear</button>";
-    for (var i = 0; i < filter_bar.length; i++) {
-        filter_bar[i].appendChild(btn_clear);
-        document.getElementById("btn_clear").onclick = clear_filters;
-    }
 }
 
 // this is embedded in doctype_list.js functions to clear all filters

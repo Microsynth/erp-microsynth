@@ -1,4 +1,4 @@
-# Copyright (c) 2023-2024, Microsynth, libracore and contributors and contributors
+# Copyright (c) 2023-2026, Microsynth, libracore and contributors and contributors
 # For license information, please see license.txt
 
 from __future__ import unicode_literals
@@ -11,21 +11,31 @@ def execute(filters=None):
 
     # raw data
     args = {
+        "account_type": "Receivable",
         "party_type": "Customer",
         "naming_by": ["Selling Settings", "cust_master_name"],
+        "party": [filters.get("customer")] if filters.get("customer") else []
     }
-    columns, data, unused, chart = ReceivablePayableReport(filters).run(args)
+    columns, data, unused, chart, unused2, skip_total_row = ReceivablePayableReport(filters).run(args)
 
     if len(data) == 0:
         return columns, data
 
     currency = data[0]['currency']
     for d in data:
-        if d['currency'] != currency:
-            frappe.throw("Currency differs for {0}: ".format(d['voucher_no']))
+        if d.get('currency') and d['currency'] != currency:
+            frappe.msgprint("Currency differs for {0}: ".format(d['voucher_no']))
+            return columns, []
 
     # extend columns
     new_columns = []
+    column_widths = {
+        'posting_date': 110,
+        'party': 100,
+        'voucher_no': 160,
+        'invoiced_amount': 140,
+        'age': 100
+    }
     for c in columns:
         # skip range columns
         if c['fieldname'].startswith("range") \
@@ -43,7 +53,7 @@ def execute(filters=None):
                 'fieldtype': 'Data',
                 'fieldname': 'ext_customer',
                 'label': "Ext. Debtor",
-                'width': 80
+                'width': 100
             })
 
         # insert contact id
@@ -52,9 +62,11 @@ def execute(filters=None):
                 'fieldtype': 'Data',
                 'fieldname': 'contact_person',
                 'label': "Contact Person",
-                'width': 80
+                'width': 90
             })
 
+        if c['fieldname'] in column_widths:
+            c['width'] = column_widths[c['fieldname']]
         new_columns.append(c)
 
     target_order = ['posting_date', 'ext_customer', 'party', 'contact_person', 'voucher_no', 'invoiced', 'paid',
@@ -68,9 +80,9 @@ def execute(filters=None):
     sorted_columns.append({
         'fieldtype': 'Currency',
         'fieldname': 'doc_outstanding',
-        'label': "Outstanding",
+        'label': "Outstanding in Document Currency",
         'options': "doc_currency",
-        'width': 120
+        'width': 140
     })
 
     # extend data
@@ -92,7 +104,7 @@ def execute(filters=None):
         'doc_currency': None
     }
 
-    doc_currency = frappe.get_value("Account", filters.get("account"), 'account_currency') if filters.get("account") else None
+    doc_currency = frappe.get_value("Account", filters.get("party_account"), 'account_currency') if filters.get("party_account") else None
 
     for d in data:
         if d['ext_customer'] and d['ext_customer'] not in external_debtors:
@@ -102,10 +114,10 @@ def execute(filters=None):
             individual_customers.append(d['party'])
 
         # in case of specific account, collect document outstanding amount
-        if filters.get("account") and d.get("voucher_no"):
+        if filters.get("party_account") and d.get("voucher_no"):
             d['doc_outstanding'] = get_foreign_currency_outstanding(
                 docname=d.get("voucher_no"),
-                account=filters.get("account"),
+                account=filters.get("party_account"),
                 date=filters.get("report_date"),
                 party=d["party"]
             )

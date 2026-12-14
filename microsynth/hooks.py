@@ -19,7 +19,7 @@ welcome_email_subject = "Activate your new Micosynth ERP account"
 # include js, css files in header of desk.html
 app_include_css = "/assets/microsynth/css/microsynth_common.css"
 app_include_js = [
-    "assets/js/microsynth_templates.min.js",
+    "microsynth.bundle.js",
     "assets/microsynth/js/microsynth_common.js"
 ]
 
@@ -71,42 +71,44 @@ doctype_list_js = {
     "Sales Invoice" : "public/js/sales_invoice_list.js",
     "Sales Order" : "public/js/sales_order_list.js",
     "Supplier": "public/js/supplier_list.js",
-    "Material Request": "public/js/material_request_list.js"
+    "Material Request": "public/js/material_request_list.js",
+    "File" : "public/js/file_list.js",
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 
 # extend Jinja environment
-jenv = {
+jinja = {
     "methods": [
-        "get_price_list_rate:microsynth.microsynth.jinja.get_price_list_rate",
-        "get_destination_classification:microsynth.microsynth.jinja.get_destination_classification",
-        "get_yearly_order_sum:microsynth.microsynth.portfolio.get_yearly_order_sum",
-        "get_sales_volume:microsynth.microsynth.portfolio.get_sales_volume",
-        "get_sales_qty:microsynth.microsynth.portfolio.get_sales_qty",
-        "get_product_type:microsynth.microsynth.portfolio.get_product_type",
-        "get_training_records:microsynth.qms.doctype.qm_training_record.qm_training_record.get_training_records",
-        "get_qm_reviews:microsynth.qms.doctype.qm_review.qm_review.get_qm_reviews",
-        "get_valid_appendices:microsynth.qms.doctype.qm_document.qm_document.get_valid_appendices",
-        "get_corrections:microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.get_corrections",
-        "get_corrective_actions:microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.get_corrective_actions",
-        "get_effectiveness_checks:microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.get_effectiveness_checks",
-        "get_qm_changes:microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.get_qm_changes",
-        "get_nc_attachments:microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.get_nc_attachments",
-        "get_cc_impact_assessments:microsynth.qms.doctype.qm_change.qm_change.get_cc_impact_assessments",
-        "get_cc_actions:microsynth.qms.doctype.qm_change.qm_change.get_cc_actions",
-        "get_cc_effectiveness_checks:microsynth.qms.doctype.qm_change.qm_change.get_cc_effectiveness_checks",
-        "get_qm_decisions:microsynth.qms.doctype.qm_change.qm_change.get_qm_decisions",
-        "get_cc_attachments:microsynth.qms.doctype.qm_change.qm_change.get_cc_attachments",
-        "get_yearly_order_volume:microsynth.microsynth.utils.get_yearly_order_volume",
-        "get_html_message:microsynth.microsynth.payment_reminder.get_html_message",
-        "fetch_quotation:microsynth.microsynth.utils.fetch_quotation",
-        "xml_normalize:microsynth.microsynth.jinja.xml_normalize",
-        "get_customer_id_from_supplier:microsynth.microsynth.purchasing.get_customer_id_from_supplier",
-        "get_all_outstanding_invoices:microsynth.microsynth.payment_reminder.get_all_outstanding_invoices",
-        "get_webshop_services:microsynth.microsynth.utils.get_webshop_services",
-        "get_transactions:microsynth.microsynth.webshop.get_transactions",
-        "fetch_intercompany_dns_for_sos:microsynth.microsynth.utils.fetch_intercompany_dns_for_sos"
+        "microsynth.microsynth.jinja.get_price_list_rate",
+        "microsynth.microsynth.jinja.get_destination_classification",
+        "microsynth.microsynth.portfolio.get_yearly_order_sum",
+        "microsynth.microsynth.portfolio.get_sales_volume",
+        "microsynth.microsynth.portfolio.get_sales_qty",
+        "microsynth.microsynth.portfolio.get_product_type",
+        "microsynth.qms.doctype.qm_training_record.qm_training_record.get_training_records",
+        "microsynth.qms.doctype.qm_review.qm_review.get_qm_reviews",
+        "microsynth.qms.doctype.qm_document.qm_document.get_valid_appendices",
+        "microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.get_corrections",
+        "microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.get_corrective_actions",
+        "microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.get_effectiveness_checks",
+        "microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.get_qm_changes",
+        "microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.get_nc_attachments",
+        "microsynth.qms.doctype.qm_change.qm_change.get_cc_impact_assessments",
+        "microsynth.qms.doctype.qm_change.qm_change.get_cc_actions",
+        "microsynth.qms.doctype.qm_change.qm_change.get_cc_effectiveness_checks",
+        "microsynth.qms.doctype.qm_change.qm_change.get_qm_decisions",
+        "microsynth.qms.doctype.qm_change.qm_change.get_cc_attachments",
+        "microsynth.microsynth.utils.get_yearly_order_volume",
+        "microsynth.microsynth.payment_reminder.get_html_message",
+        "microsynth.microsynth.utils.fetch_quotation",
+        "microsynth.microsynth.jinja.xml_normalize",
+        "microsynth.microsynth.purchasing.get_customer_id_from_supplier",
+        "microsynth.microsynth.payment_reminder.get_all_outstanding_invoices",
+        "microsynth.microsynth.utils.get_webshop_services",
+        "microsynth.microsynth.webshop.get_transactions",
+        "microsynth.microsynth.utils.fetch_intercompany_dns_for_sos",
+        "microsynth.microsynth.jinja.get_country_codelist"
     ]
 }
 
@@ -195,7 +197,11 @@ doc_events = {
         "on_submit": "microsynth.microsynth.credits.delivery_note_on_submit",
     },
     "Purchase Order": {
+        "validate": "microsynth.microsynth.purchasing.validate_purchase_order",
         "before_save": "microsynth.microsynth.purchasing.purchase_order_before_save"
+    },
+    "Material Request": {
+        "validate": "microsynth.microsynth.purchasing.validate_material_request"
     },
     "Sales Invoice": {
         "before_save": "microsynth.microsynth.taxes.set_alternative_tax_template",
@@ -285,9 +291,20 @@ scheduler_events = {
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
 # along with any modifications made in other Frappe apps
-# override_doctype_dashboards = {
-# 	"Task": "microsynth.task.get_dashboard_data"
-# }
+override_doctype_dashboards = {
+    "Contact": "microsynth.microsynth.dashboard.contact_dashboard.get_data",
+    "Customer": "microsynth.microsynth.dashboard.customer_dashboard.get_data",
+	"Quotation": "microsynth.microsynth.dashboard.quotation_dashboard.get_data",
+	"Sales Order": "microsynth.microsynth.dashboard.sales_order_dashboard.get_data",
+    "Delivery Note": "microsynth.microsynth.dashboard.delivery_note_dashboard.get_data",
+    "Sales Invoice": "microsynth.microsynth.dashboard.sales_invoice_dashboard.get_data",
+    "Material Request": "microsynth.microsynth.dashboard.material_request_dashboard.get_data",
+    "Supplier Quotation": "microsynth.microsynth.dashboard.supplier_quotation_dashboard.get_data",
+    "Purchase Order": "microsynth.microsynth.dashboard.purchase_order_dashboard.get_data",
+    "Purchase Receipt": "microsynth.microsynth.dashboard.purchase_receipt_dashboard.get_data",
+    "Purchase Invoice": "microsynth.microsynth.dashboard.purchase_invoice_dashboard.get_data",
+    "Item": "microsynth.microsynth.dashboard.item_dashboard.get_data"
+}
 
 # hook for migrate cleanup tasks
 after_migrate = [

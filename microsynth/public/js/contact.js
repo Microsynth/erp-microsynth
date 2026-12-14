@@ -1,17 +1,5 @@
 /* Custom script extension for Contact */
 
-// extend/create dashboard
-cur_frm.dashboard.add_transactions([
-    {
-        'label': __("Selling"),
-        'items': ["Quotation", "Credit Account"]
-    },
-    {
-        'label': __("Marketing"),
-        'items': ["Contact Note", "Benchmark", "Product Idea"]
-    }
-]);
-
 
 let original_customer_link = null;
 
@@ -153,13 +141,12 @@ frappe.ui.form.on('Contact', {
             frm.dashboard.add_comment('This Contact has a Webshop Account: Changes should be made there.', 'orange', true);
         }
 
-        var print_btns = document.getElementsByClassName("fa-print");
-        // remove default print buttons
-        for (var i = 0; i < print_btns.length; i++) {
-            print_btns[i].remove();
+        // remove print icon from toolbar and add custom print action
+        if (frm.toolbar.print_icon) {
+            frm.toolbar.print_icon.remove();
         }
-        // add custom print functionality
-        cur_frm.page.add_action_icon(__("fa fa-print"), function() {
+        frm.page.icon_group.find(".contact-print").remove();
+        frm.page.add_action_icon("printer", function() {
             const encodedContact = encodeURIComponent(frm.doc.name);
             const url = frappe.urllib.get_full_url(
                 "/api/method/microsynth.microsynth.portfolio.prepare_sales_portfolio_pdf_download?contact=" + encodedContact
@@ -169,7 +156,7 @@ frappe.ui.form.on('Contact', {
                 frappe.msgprint(__("Please enable pop-ups"));
                 return;
             }
-        });
+        }, "contact-print", __("Print"));
 
         // show a banner if source = Punchout
         if (frm.doc.contact_source && frm.doc.contact_source == "Punchout") {
@@ -357,7 +344,7 @@ function render_duplicate_comment(frm, contacts) {
     const label = contacts.length === 1 ? "potential Duplicate:" : "potential Duplicates:";
     let html = `<br>${contacts.length} ${label}<br>`;
     contacts.slice(0, 10).forEach(c => {
-        html += `<b>${c.name}</b>: ${c.first_name} ${c.last_name || ''}, Institute: ${c.institute || ''} (<a href="/desk#contact_merger?contact_1=${frm.doc.name}&contact_2=${c.name}">Open in Contact Merger</a>)<br>`;
+        html += `<b>${c.name}</b>: ${c.first_name} ${c.last_name || ''}, Institute: ${c.institute || ''} (<a href="/app/contact_merger?contact_1=${frm.doc.name}&contact_2=${c.name}">Open in Contact Merger</a>)<br>`;
     });
     if (contacts.length > 10) {
         html += "<b>...</b><br>";
@@ -834,7 +821,7 @@ function preview_address(frm, customer) {
                 console.log(address_layout);
                 var d = new frappe.ui.Dialog({
                     'fields': [
-                        {'fieldname': 'address_preview', 'fieldtype': 'Data', 'read_only': 1, 'default': address_layout}
+                        {'fieldname': 'address_preview', 'fieldtype': 'HTML' }
                     ],
                     'primary_action': function(){
                         //var values = d.get_values();
@@ -854,6 +841,7 @@ function preview_address(frm, customer) {
                     'primary_action_label': __('Print Label'),
                     'title': __('Address Preview')
                 });
+                d.fields_dict.address_preview.$wrapper.html(address_layout);
                 d.show();
             }
         });

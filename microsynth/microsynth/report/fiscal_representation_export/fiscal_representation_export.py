@@ -113,7 +113,7 @@ def async_package_export(filters):
     if type(filters) == str:
         filters = json.loads(filters)
 
-    frappe.enqueue(method=package_export, queue='long', timeout=120, is_async=True, filters=filters)
+    frappe.enqueue(method=package_export, queue='long', timeout=1800, is_async=True, filters=filters)
 
 
 def package_export(filters):
@@ -126,7 +126,7 @@ def package_export(filters):
     if not data:
         msg = f"No data found for the given filters: {filters}"
         print(msg)
-        frappe.log_error(msg, "fiscal_representation_export.package_export")
+        frappe.log_error(message=msg, title="fiscal_representation_export.package_export")
         return
     settings = frappe.get_doc("Microsynth Settings", "Microsynth Settings")
     date = datetime.now()

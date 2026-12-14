@@ -602,7 +602,7 @@ def update_customer(customer_data):
                 if country:
                     country_default_company = frappe.get_value("Country", country, "default_company")
                     if company_to_set != country_default_company:
-                        frappe.log_error(f"Warning: Customer {customer.name}: Company {company_to_set} to set does not match the default Company {country_default_company} of country {country}", "migration.update_customer")
+                        frappe.log_error(message=f"Warning: Customer {customer.name}: Company {company_to_set} to set does not match the default Company {country_default_company} of country {country}", title="migration.update_customer")
                 customer.default_company = company_to_set
         if 'punchout_shop_id' in customer_data:
             customer.punchout_buyer = customer_data['punchout_shop_id']
@@ -881,7 +881,7 @@ def update_contact(contact_data):
         return contact.name
     except Exception as err:
         print("Failed to save contact: {0}".format(err))
-        frappe.log_error("Failed to save contact: {0}".format(err))
+        frappe.log_error(message="Failed to save contact: {0}".format(err), title="migration.update_contact")
         return None
 
 
@@ -889,7 +889,7 @@ def update_address(address_data, is_deleted=False, customer_id=None):
     """
     Processes data to update an address record
     """
-    #frappe.log_error(address_data)
+    #frappe.log_error(message=address_data)
     if not 'person_id' in address_data:
         return None
     if not 'address_line1' in address_data:
@@ -962,7 +962,7 @@ def update_address(address_data, is_deleted=False, customer_id=None):
         return address.name
     except Exception as err:
         print("Failed to save address: {0}".format(err))
-        frappe.log_error("Failed to save address: {0}".format(err))
+        frappe.log_error(message="Failed to save address: {0}".format(err), title="migration.update_address")
         return None
 
 
@@ -1738,17 +1738,17 @@ def create_credit_import_sales_invoice(company, customer, currency, total, produ
     from microsynth.microsynth.utils import get_alternative_account
 
     if flt(total) <= 0:
-        # frappe.log_error("Total credit for Customer '{0}' is '{1}'".format(customer, total), "create_credit_import_sales_invoice")
+        # frappe.log_error(message="Total credit for Customer '{0}' is '{1}'".format(customer, total), title="create_credit_import_sales_invoice")
         return
 
     customer = frappe.get_doc("Customer", customer)
 
     if customer.disabled:
-        frappe.log_error("Cannot import credit for customer '{0}' because the customer is disabled".format(customer.name), "create_credit_import_sales_invoice")
+        frappe.log_error(message="Cannot import credit for customer '{0}' because the customer is disabled".format(customer.name), title="create_credit_import_sales_invoice")
         return
 
     if customer.default_currency != currency:
-        frappe.log_error("Cannot import credit for customer '{0}' because currency of credit acccount does not match the customer default currency".format(customer.name), "create_credit_import_sales_invoice")
+        frappe.log_error(message="Cannot import credit for customer '{0}' because currency of credit acccount does not match the customer default currency".format(customer.name), title="create_credit_import_sales_invoice")
         return
 
     # select naming series
@@ -2093,8 +2093,10 @@ def activate_fullplasmidseqfromecoli_all_customers():
     length = len(customers)
 
     for i, c in enumerate(customers):
-        print("{1}% - process customer '{0}'".format(c.name, int(100 * i / length)))
+        print(f"{int(100 * i / length)}% - process customer '{c.name}'")
         add_webshop_service(c.name, "FullPlasmidSeqFromEcoli")
+        if i % 100 == 0:
+            frappe.db.commit()
     frappe.db.commit()
 
 
@@ -2132,7 +2134,7 @@ def set_debtors():
         try:
             set_debtor_accounts(c.name)
         except Exception as err:
-            frappe.log_error("Could not set debtors for customer '{0}'\n{1}".format(c.name, err), "migration.set_debtors")
+            frappe.log_error(message="Could not set debtors for customer '{0}'\n{1}".format(c.name, err), title="migration.set_debtors")
 
         i += 1
     return
@@ -2161,7 +2163,7 @@ def set_territory_for_customers():
             set_territory(c.name)
             frappe.db.commit()
         except Exception as err:
-            frappe.log_error("Could not set territory for customer '{0}'\n{1}".format(c.name, err), "migration.set_territory_for_customers")
+            frappe.log_error(message="Could not set territory for customer '{0}'\n{1}".format(c.name, err), title="migration.set_territory_for_customers")
 
         i += 1
     return
@@ -3029,7 +3031,7 @@ def close_invoiced_draft_delivery_notes():
         except Exception as err:
             msg = "Failed to close delivery note {0}:\n{1}\n{2}".format(dn, err, traceback.format_exc())
             print(msg)
-            frappe.log_error(msg, "close_invoiced_draft_delivery_notes")
+            frappe.log_error(message=msg, title="close_invoiced_draft_delivery_notes")
         i += 1
 
 
@@ -4209,7 +4211,7 @@ def check_tax_ids():
             if shipping_address is None:
                 msg = f"Customer '{customer['name']}' has no shipping address."
                 print(msg)
-                frappe.log_error(msg, "migration.check_tax_ids")
+                frappe.log_error(message=msg, title="migration.check_tax_ids")
                 continue
             country = frappe.get_value("Address", shipping_address, "Country")
             if not country in ['Austria', 'Belgium', 'Bulgaria', 'Cyprus', 'Czech Republic', 'Germany', 'Denmark', 'Estonia', 'Greece',
@@ -4713,6 +4715,166 @@ def find_users_without_user_settings():
 #         contact_doc.save()
 #         if not contact_doc.phone.isnumeric():
 #             print(f"There are still non-numeric characters in the phone number '{contact_doc.phone}' of Contact {contact_doc.name}. Please process manually.")
+
+
+def get_phone_validation_reason(number):
+    """Explain rejection by Frappe's phone format validator, not dialing validity."""
+    if not isinstance(number, str):
+        return f"Frappe validator requires text; got {type(number).__name__}"
+    stripped = number.strip()
+    causes = []
+    if not stripped:
+        causes.append("empty after trimming")
+    elif len(stripped) > 20:
+        causes.append(f"length {len(stripped)} exceeds 20 characters (including internal spaces)")
+    unsupported = sorted(set(stripped) - set("0123456789 +_-,.*#()"))
+    if unsupported:
+        characters = ", ".join(f"{character!r} (U+{ord(character):04X})" for character in unsupported)
+        causes.append(f"disallowed characters: {characters}")
+    return "Frappe validator: " + ("; ".join(causes) or "phone format pattern rejected the value")
+
+
+def clean_phone_number(number):
+    """Return (safe replacement, reason); never guess a prefix or discard digits."""
+    import re
+    from frappe.utils import validate_phone_number
+
+    if not isinstance(number, str):
+        return None, get_phone_validation_reason(number)
+    if validate_phone_number(number):
+        return number, "Already valid according to Frappe"
+    invalid_reason = get_phone_validation_reason(number)
+    if any(character in number for character in "()[]{}"):
+        return None, f"{invalid_reason}; Parentheses/brackets may contain optional digits or extensions"
+    if any(character in number for character in "/,;\n\r"):
+        return None, f"{invalid_reason}; Possible multiple numbers or an extension; do not concatenate"
+    if not re.fullmatch(r"[0-9+\s.\-]+", number):
+        return None, f"{invalid_reason}; Contains letters, extensions or unsupported characters"
+    cleaned = re.sub(r"[^\S ]", " ", number).strip()
+    digits = re.sub(r"[ .\-]", "", cleaned)
+    if not re.fullmatch(r"\+?[0-9]+", digits):
+        return None, f"{invalid_reason}; Expected digits with at most one leading plus sign"
+    if not validate_phone_number(cleaned):
+        return None, f"{invalid_reason}; Cannot fix formatting without joining digit groups; possible multiple numbers, duplicated prefix or extension"
+    return cleaned, f"{invalid_reason}; Replaced nonstandard whitespace with spaces; preserved digit groups and punctuation"
+
+
+def clean_all_phone_numbers(dry_run=True):
+    """
+    Audit Phone fields only on enabled Contacts linked to an enabled Customer.
+    Includes Contact fields and all their Contact Phone rows, not other DocTypes.
+    Valid numbers are unchanged. Ambiguous invalid numbers are reported for manual review.
+    Only nonstandard whitespace is normalized; digit groups are never joined to fit.
+    Uses direct database updates to avoid unrelated validations and hooks on legacy records.
+    Contact Phone updates also synchronize matching primary Contact phone/mobile caches.
+    Prints semicolon-delimited CSV.
+
+    bench execute microsynth.microsynth.migration.clean_all_phone_numbers --kwargs "{'dry_run': True}"
+    """
+    import csv
+    import sys
+    from frappe.utils import validate_phone_number
+
+    writer = csv.writer(sys.stdout, delimiter=";", quoting=csv.QUOTE_ALL, lineterminator="\n")
+    writer.writerow(["Status", "Contact", "Field", "Original Phone", "Cleaned Phone", "Reason",
+                     "Customer Status", "Contact Classification"])
+    contact_details = {}
+
+    def write_row(row):
+        contact = contact_details.get(row[1], {})
+        writer.writerow(row + [contact.get("customer_status") or "",
+                               contact.get("contact_classification") or ""])
+
+    counts = dict(checked=0, invalid=0, cleanable=0, updated=0, manual=0, failed=0)
+    contacts = frappe.db.sql("""
+        SELECT DISTINCT `tabContact`.`name`, `tabContact`.`customer_status`,
+            `tabContact`.`contact_classification`
+        FROM `tabContact`
+        INNER JOIN `tabDynamic Link`
+            ON `tabDynamic Link`.`parent` = `tabContact`.`name`
+            AND `tabDynamic Link`.`parenttype` = 'Contact'
+            AND `tabDynamic Link`.`parentfield` = 'links'
+            AND `tabDynamic Link`.`link_doctype` = 'Customer'
+        INNER JOIN `tabCustomer`
+            ON `tabCustomer`.`name` = `tabDynamic Link`.`link_name`
+        WHERE `tabContact`.`status` != 'Disabled'
+            AND `tabCustomer`.`disabled` = 0
+        ORDER BY `tabContact`.`name`
+    """, as_dict=True)
+    contact_details = {contact["name"]: contact for contact in contacts}
+    contact_names = [contact["name"] for contact in contacts]
+    write_row(["INFO", "", "", "", "",
+                     f"dry_run={dry_run}. Eligible Contacts={len(contact_names)}. Empty and valid fields are skipped."])
+    if not contact_names:
+        return counts
+    for doctype in ("Contact", "Contact Phone"):
+        meta = frappe.get_meta(doctype)
+        phone_fields = [field for field in meta.fields
+                        if field.fieldtype == "Data" and field.options == "Phone"]
+        if not phone_fields:
+            continue
+        fields = [field.fieldname for field in phone_fields]
+        try:
+            record_fields = ["name"] + fields
+            if meta.name == "Contact Phone":
+                record_fields += ["parent", "parenttype", "parentfield", "idx",
+                                  "is_primary_phone", "is_primary_mobile_no"]
+                filters = {"parent": ["in", contact_names], "parenttype": "Contact",
+                           "parentfield": "phone_nos"}
+            else:
+                filters = {"name": ["in", contact_names]}
+            records = frappe.get_all(meta.name, filters=filters, fields=record_fields, order_by="name")
+        except Exception as err:
+            counts["failed"] += 1
+            write_row(["ERROR", "", "", "", "", f"Unable to audit {meta.name}: {err}"])
+            continue
+
+        for record in records:
+            for field in phone_fields:
+                original = record.get(field.fieldname)
+                if original in (None, ""):
+                    continue
+                counts["checked"] += 1
+                if isinstance(original, str) and validate_phone_number(original):
+                    continue
+                counts["invalid"] += 1
+                contact_name = record["parent"] if meta.istable else record["name"]
+                cleaned, reason = clean_phone_number(original)
+                if cleaned is None:
+                    counts["manual"] += 1
+                    write_row(["MANUAL", contact_name, field.fieldname, original, "", reason])
+                    continue
+                counts["cleanable"] += 1
+                if dry_run:
+                    write_row(["WOULD CLEAN", contact_name, field.fieldname, original, cleaned, reason])
+                    continue
+                frappe.db.savepoint("phone_cleanup")
+                try:
+                    current = frappe.db.get_value(meta.name, record["name"], field.fieldname)
+                    if current != original:
+                        counts["failed"] += 1
+                        write_row(["WARNING", contact_name, field.fieldname, original, cleaned,
+                                         f"{reason}; Changed since audit to {current!r}; skipped. Rerun the audit."])
+                        continue
+                    frappe.db.set_value(meta.name, record["name"], field.fieldname, cleaned)
+                    if meta.name == "Contact Phone" and record.get("parenttype") == "Contact":
+                        for cache_field in ("phone", "mobile_no"):
+                            if record.get("is_primary_" + cache_field):
+                                cached = frappe.db.get_value("Contact", record["parent"], cache_field)
+                                if cached == original:
+                                    frappe.db.set_value("Contact", record["parent"], cache_field, cleaned)
+                    counts["updated"] += 1
+                    write_row(["CLEAN", contact_name, field.fieldname, original, cleaned, reason])
+                except Exception as err:
+                    frappe.db.rollback(save_point="phone_cleanup")
+                    counts["failed"] += 1
+                    write_row(["ERROR", contact_name, field.fieldname, original, cleaned,
+                                     f"{reason}; Update rolled back: {err}"])
+    if not dry_run:
+        frappe.db.commit()
+    write_row(["SUMMARY", "", "", "", "",
+                     ", ".join(f"{key}={value}" for key, value in counts.items()) + f", dry_run={dry_run}"])
+    return counts
 
 
 def check_clean_docstatus_deviations():
@@ -5528,6 +5690,124 @@ def add_shipping_item_to_customers(customers, shipping_item_code, rate, threshol
             print(f"Sucessfully added Shipping Item {shipping_item_code} with rate {rate} {customer_doc.default_currency} to Customer {customer_id}.")
         else:
             print(f"Customer {customer_id} already has Shipping Item {shipping_item_code} with rate {rate} {customer_doc.default_currency}. Going to skip.")
+
+
+def update_shipping_item_rate_for_customers(item_code, currency, new_rate, customer_blacklist=None, dry_run=True):
+    """
+    Update the rate of all customer-level Shipping Items with the given Item code and currency.
+    Skip Customers in the given blacklist.
+
+    bench execute microsynth.microsynth.migration.update_shipping_item_rate_for_customers --kwargs "{'item_code': '1108', 'currency': 'EUR', 'new_rate': 7.80, 'dry_run': True}"
+    """
+    if not item_code:
+        print("ERROR: Missing required parameter item_code.")
+        return 0
+    if not currency:
+        print("ERROR: Missing required parameter currency.")
+        return 0
+
+    if isinstance(customer_blacklist, str):
+        customer_blacklist = frappe.parse_json(customer_blacklist)
+
+    if customer_blacklist is None:
+        customer_blacklist = []
+    elif not isinstance(customer_blacklist, list):
+        print(f"ERROR: customer_blacklist must be a list or JSON string, got {type(customer_blacklist).__name__}.")
+        return 0
+
+    blacklist = {str(customer_id) for customer_id in customer_blacklist if customer_id}
+
+    if not frappe.db.exists("Item", item_code):
+        print(f"ERROR: Item '{item_code}' does not exist.")
+        return 0
+
+    item_doc = frappe.get_doc("Item", item_code)
+    if item_doc.item_group != "Shipping":
+        print(f"ERROR: Item '{item_code}' has Item Group '{item_doc.item_group}' and is not a Shipping Item.")
+        return 0
+
+    new_rate = float(new_rate)
+
+    shipping_items = frappe.db.sql(
+        """
+        SELECT
+            `tabShipping Item`.`name`,
+            `tabShipping Item`.`parent` AS `customer`,
+            `tabShipping Item`.`item`,
+            `tabShipping Item`.`item_name`,
+            `tabShipping Item`.`currency`,
+            `tabShipping Item`.`rate`,
+            `tabCustomer`.`customer_name`,
+            `tabCustomer`.`default_currency`,
+            `tabCustomer`.`disabled`
+        FROM `tabShipping Item`
+        INNER JOIN `tabCustomer`
+            ON `tabCustomer`.`name` = `tabShipping Item`.`parent`
+        WHERE
+            `tabShipping Item`.`parenttype` = 'Customer'
+            AND `tabShipping Item`.`item` = %s
+            AND `tabShipping Item`.`currency` = %s
+        ORDER BY `tabShipping Item`.`parent` ASC, `tabShipping Item`.`name` ASC
+        """,
+        (item_code, currency),
+        as_dict=True,
+    )
+    print(
+        f"Found {len(shipping_items)} customer-level Shipping Item rows for Item {item_code} "
+        f"in currency {currency}. dry_run={dry_run} blacklist_size={len(blacklist)}"
+    )
+    updated = 0
+    skipped_blacklist = 0
+    skipped_disabled = 0
+    skipped_unchanged = 0
+
+    for shipping_item in shipping_items:
+        customer_id = shipping_item["customer"]
+        customer_name = shipping_item.get("customer_name") or ""
+        current_rate = float(shipping_item.get("rate") or 0)
+
+        if customer_id in blacklist:
+            print(
+                f"SKIP blacklist: Customer {customer_id} ({customer_name}) has Shipping Item {shipping_item['name']} "
+                f"with rate {current_rate} {currency}."
+            )
+            skipped_blacklist += 1
+            continue
+
+        if int(shipping_item.get("disabled") or 0) == 1:
+            print(
+                f"SKIP disabled customer: Customer {customer_id} ({customer_name}) has Shipping Item {shipping_item['name']} "
+                f"with rate {current_rate} {currency}."
+            )
+            skipped_disabled += 1
+            continue
+
+        if current_rate == new_rate:
+            print(
+                f"SKIP unchanged: Customer {customer_id} ({customer_name}) already has Shipping Item {shipping_item['name']} "
+                f"at rate {new_rate} {currency}."
+            )
+            skipped_unchanged += 1
+            continue
+
+        print(
+            f"{'Would update' if dry_run else 'Updating'} Customer {customer_id} ({customer_name}) Shipping Item {shipping_item['name']} "
+            f"[{shipping_item.get('item_name') or item_code}] from {current_rate} {currency} to {new_rate} {currency}."
+        )
+        if not dry_run:
+            shipping_item_doc = frappe.get_doc("Shipping Item", shipping_item["name"])
+            shipping_item_doc.rate = new_rate
+            shipping_item_doc.save(ignore_permissions=True)
+        updated += 1
+
+    if not dry_run and updated > 0:
+        frappe.db.commit()
+
+    print(
+        f"Done. Updated={updated}, Skipped blacklist={skipped_blacklist}, "
+        f"Skipped disabled={skipped_disabled}, Skipped unchanged={skipped_unchanged}, Dry run={dry_run}"
+    )
+    return updated
 
 
 def get_exchange_rate_for_date(ordered_exchange_rates, target_date):
@@ -6800,7 +7080,7 @@ def link_legacy_credit_accounts_to_sales_orders(verbose=False):
             linked_count += 1
             print(f"INFO: Linked Legacy Credit Account(s) {eligible_set} on open Sales Order {so['name']}.")
         except Exception as err:
-            #frappe.log_error(f"Error linking {credit_account} to {so['name']}: {err}", "link_legacy_credit_accounts_to_sales_orders")
+            #frappe.log_error(message=f"Error linking {credit_account} to {so['name']}: {err}", title="link_legacy_credit_accounts_to_sales_orders")
             print(f"WARNING: Failed linking {credit_account} to open Sales Order {so['name']}, going to force it: {err}")
 
             # FORCE INSERT child rows without triggering validation
@@ -7190,7 +7470,7 @@ def set_open_document_sales_channels(verbose=False, dry_run=True):
     if verbose:
         print(f"Starting open-document sales channel sync. dry_run={dry_run} date={today}")
 
-    quotation_filters = [["docstatus", "=", 1], ["status", "=", "Open"], ["valid_till", ">=", today], ["sales_channel", "in", [None, ""]]]
+    quotation_filters = [["docstatus", "=", 1], ["status", "!=", "Lost"], ["valid_till", ">=", today], ["sales_channel", "in", [None, ""]]]
     quotations = frappe.db.get_all("Quotation", filters=quotation_filters, fields=["name", "sales_manager", "sales_channel"], order_by="creation desc")
     print(f"Found {len(quotations)} open valid Quotations.")
 
@@ -7279,3 +7559,102 @@ def set_open_document_sales_channels(verbose=False, dry_run=True):
         frappe.db.commit()
 
     print("Finished setting sales_channel on open documents.")
+
+
+def fix_sales_item_default_warehouses(try_run=True):
+    """
+    Correct warehouse companies on enabled sales items; preview by default.
+
+    bench execute microsynth.microsynth.migration.fix_sales_item_default_warehouses --kwargs "{'try_run': True}"
+    """
+    companies = frappe.get_all("Company", fields=["name", "abbr"])
+    company_abbr = {company.name: company.abbr for company in companies}
+    warehouses = frappe.get_all("Warehouse", fields=["name", "company"])
+    warehouse_company = {warehouse.name: warehouse.company for warehouse in warehouses}
+    defaults = frappe.db.sql("""
+        SELECT defaults.name, defaults.parent, defaults.company, defaults.default_warehouse
+        FROM `tabItem Default` defaults
+        INNER JOIN `tabItem` item ON item.name = defaults.parent
+        WHERE defaults.parenttype = 'Item' AND defaults.parentfield = 'item_defaults'
+            AND item.disabled = 0 AND item.is_sales_item = 1
+    """, as_dict=True)
+
+    changes = []
+    for default in defaults:
+        if default.company and warehouse_company.get(default.default_warehouse) == default.company:
+            continue
+        abbr = company_abbr.get(default.company)
+        if not abbr:
+            raise ValueError(f"No abbreviation found for company '{default.company}' (Item '{default.parent}')")
+        target_warehouse = f"Stores - {abbr}"
+        if warehouse_company.get(target_warehouse) != default.company:
+            raise ValueError(f"Warehouse '{target_warehouse}' is missing or does not belong to '{default.company}'")
+        changes.append((default, target_warehouse))
+
+    for default, target_warehouse in changes:
+        print(f"Item: {default.parent} | Company: {default.company} | "
+              f"Warehouse: {default.default_warehouse} -> {target_warehouse}")
+        if not try_run:
+            frappe.db.set_value("Item Default", default.name, "default_warehouse", target_warehouse)
+    print(f"Item Defaults {'to be fixed' if try_run else 'fixed'}: {len(changes)}")
+
+
+def restore_missing_owner_and_creation(dry_run=True, verbose=False):
+    """
+    Restore missing metadata from the oldest dated Version for each document.
+
+    Version metadata describes the version event, not necessarily the document's
+    original creation. Existing document values are never replaced.
+
+    bench execute microsynth.microsynth.migration.restore_missing_owner_and_creation --kwargs "{'dry_run': True, 'verbose': True}"
+    """
+    counts = {"affected": 0, "recoverable": 0, "unresolved": 0}
+
+    for doctype in ("Customer", "Contact", "Address"):
+        records = frappe.db.sql(
+            f"""SELECT name, owner, creation FROM `tab{doctype}`
+                WHERE owner IS NULL OR owner = '' OR creation IS NULL""",
+            as_dict=True,
+        )
+        for record in records:
+            counts["affected"] += 1
+            versions = frappe.db.sql(
+                """SELECT name, owner, creation FROM `tabVersion`
+                   WHERE ref_doctype = %s AND docname = %s AND creation IS NOT NULL
+                   ORDER BY creation ASC, name ASC LIMIT 1""",
+                (doctype, record["name"]),
+                as_dict=True,
+            )
+            version = versions[0] if versions else None
+            values = {}
+            if version:
+                if not record["owner"] and version["owner"]:
+                    values["owner"] = version["owner"]
+                if not record["creation"] and version["creation"]:
+                    values["creation"] = version["creation"]
+
+            missing = [field for field in ("owner", "creation")
+                       if not record[field] and field not in values]
+            if missing:
+                counts["unresolved"] += 1
+                print(f"[WARNING] {doctype} {record['name']}: cannot restore {', '.join(missing)} from the oldest dated Version")
+            if not values:
+                continue
+
+            counts["recoverable"] += 1
+            if verbose:
+                action = "WOULD UPDATE" if dry_run else "UPDATE"
+                print(f"[{action}] {doctype} {record['name']}: {values} from Version {version['name']}")
+            if not dry_run:
+                frappe.db.sql(
+                    f"""UPDATE `tab{doctype}` SET
+                        owner = CASE WHEN owner IS NULL OR owner = '' THEN COALESCE(%s, owner) ELSE owner END,
+                        creation = CASE WHEN creation IS NULL THEN COALESCE(%s, creation) ELSE creation END
+                        WHERE name = %s""",
+                    (values.get("owner"), values.get("creation"), record["name"]),
+                )
+
+    if not dry_run and counts["recoverable"]:
+        frappe.db.commit()
+    print(f"Done. dry_run={dry_run}, affected={counts['affected']}, recoverable={counts['recoverable']}, unresolved={counts['unresolved']}")
+    return counts

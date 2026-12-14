@@ -18,6 +18,7 @@ from microsynth.qms.doctype.qm_action.qm_action import assign_and_notify
 
 
 class QMNonconformity(Document):
+    @frappe.whitelist()
     def get_classification_wizard(self, visible):
         user_language = frappe.get_value("User", frappe.session.user, "language")
         html = frappe.render_template("microsynth/qms/doctype/qm_nonconformity/classification_wizard.html",
@@ -29,6 +30,7 @@ class QMNonconformity(Document):
         return html
 
 
+    @frappe.whitelist()
     def set_in_approval(self, in_approval):
         self.in_approval = in_approval
         self.save()
@@ -181,7 +183,7 @@ def send_notification(assign, doc_name, recipient, message):
         add({
             'doctype': "QM Nonconformity",
             'name': doc_name,
-            'assign_to': recipient,
+            'assign_to': [recipient],
             'description': message,
             'notify': True
         })
@@ -200,7 +202,24 @@ def send_notification(assign, doc_name, recipient, message):
 @frappe.whitelist()
 def close(doc, user):
     # pull selected document
+    user = frappe.session.user
     qm_nc = frappe.get_doc("QM Nonconformity", doc)
+
+    if qm_nc.nc_type == "Deviation" and qm_nc.regulatory_classification != "GMP" and not user_has_role(user, "QAU"):
+        frappe.throw("A non-GMP Deviation can only be closed by a user with the QAU role.")
+
+    if has_open_actions(qm_nc.name):
+        frappe.throw("QM Nonconformity cannot be closed while there are linked QM Actions that are not Completed or Cancelled.")
+
+    if qm_nc.status == "Completed" and qm_nc.nc_type == "Deviation":
+        if not can_close_completed_deviation(qm_nc.name, user):
+            if qm_nc.regulatory_classification != "GMP":
+                frappe.throw("A non-GMP Deviation can only be closed by a user with the QAU role.")
+            elif qm_nc.criticality_classification == "critical":
+                frappe.throw("A completed Deviation with critical classification can only be closed by a user with the QAU role when all linked QM Actions are Completed or Cancelled.")
+            elif qm_nc.criticality_classification == "non-critical":
+                frappe.throw("A completed Deviation with non-critical classification can only be closed by the creator or a user with the QAU role when all linked QM Actions are Completed or Cancelled.")
+
     if qm_nc.created_by == user or user_has_role(user, "QAU"):
         # remove deprecated closing signature if exists and user does not have role QAU (only QAU need to sign closure, and if the user has role QAU, the fresh signature should not be removed)
         if hasattr(qm_nc, 'signature') and qm_nc.signature and not user_has_role(user, "QAU"):
@@ -376,6 +395,38 @@ def has_non_completed_action(doc):
 
 
 @frappe.whitelist()
+def has_open_actions(doc):
+    """
+    Returns whether there is at least one linked QM Action that is not yet
+    Completed or Cancelled.
+    """
+    open_actions = frappe.db.sql(f"""
+        SELECT `name`
+        FROM `tabQM Action`
+        WHERE `docstatus` < 2
+          AND `document_name` = '{doc}'
+          AND `status` NOT IN ('Completed', 'Cancelled')
+        ;""", as_dict=True)
+    return len(open_actions) > 0
+
+
+@frappe.whitelist()
+def can_close_completed_deviation(doc, user):
+    nc = frappe.get_doc("QM Nonconformity", doc)
+    if nc.nc_type != "Deviation" or nc.status != "Completed":
+        return False
+    if has_open_actions(doc):
+        return False
+    if nc.regulatory_classification != "GMP":
+        return user_has_role(user, "QAU")
+    if nc.criticality_classification == "critical":
+        return user_has_role(user, "QAU")
+    if nc.criticality_classification == "non-critical":
+        return user_has_role(user, "QAU") or user == nc.created_by
+    return False
+
+
+@frappe.whitelist()
 def has_change(doc):
     """
     Returns whether there is at least one QM Change linked against the given QM Nonconformity.
@@ -390,6 +441,7 @@ def has_change(doc):
     return len(changes) > 0
 
 
+@frappe.whitelist()
 def get_allowed_classification_for_process(doctype, txt, searchfield, start, page_len, filters):
     if not 'process' in filters or not filters['process']:
         return []
@@ -404,6 +456,7 @@ def get_allowed_classification_for_process(doctype, txt, searchfield, start, pag
         )
 
 
+@frappe.whitelist()
 def get_allowed_classification_for_hierarchy(doctype, txt, searchfield, start, page_len, filters):
     if not 'hierarchy' in filters or not filters['hierarchy']:
         return []

@@ -276,7 +276,7 @@ function create_purchase_order(filters, report) {
 
     if (draftMaterialRequests.length > 0) {
         const draftLinks = draftMaterialRequests
-            .map(name => `<li><a href="#Form/Material Request/${encodeURIComponent(name)}" target="_blank">${frappe.utils.escape_html(name)}</a></li>`)
+            .map(name => `<li><a href="/app/material-request/${encodeURIComponent(name)}" target="_blank">${frappe.utils.escape_html(name)}</a></li>`)
             .join('');
 
         frappe.msgprint({
@@ -323,6 +323,7 @@ function create_purchase_order(filters, report) {
 function open_search_dialog(report) {
     let dialog = new frappe.ui.Dialog({
         'title': __('Select Purchasing Item'),
+        'size': 'extra-large',
         'fields': [
             {fieldtype:'Data', label: __('Supplier Item Code / Part Number'), fieldname:'supplier_part_no'},
             {fieldtype:'Data', label: __('Supplier Name'), fieldname:'supplier_name'},
@@ -344,19 +345,14 @@ function open_search_dialog(report) {
                 update_list();
                 return;
             }
-            // Check if the Supplier has either no substitute_status or substitute_status "Verified".
-            // If not, show an error that the purchasing department should be contacted.
-            if (
-                selected.substitute_status &&
-                selected.substitute_status !== 'Verified'
-            ) {
+            // Only Discontinued and Blocked prevent manual ordering.
+            if (['Discontinued', 'Blocked'].includes(selected.substitute_status)) {
                 frappe.msgprint({
                     'title': __('Material Request not allowed'),
                     'indicator': 'red',
                     'message': __(
                         'The Supplier {0}: {1} has Substitute Status <b>{2}</b> for Item {3}: {4}.<br><br>' +
-                        'Material Requests are only allowed if the Supplier has substitute status ' +
-                        '"Verified" or no substitute status for the Item.<br><br>' +
+                        'Material Requests are not allowed for substitute status "Discontinued" or "Blocked".<br><br>' +
                         'Please select another combination of Item and Supplier or contact the Purchasing department.',
                         [
                             selected.supplier,
@@ -375,14 +371,6 @@ function open_search_dialog(report) {
         }
     });
     dialog.show();
-
-    // Force wider dialog
-    setTimeout(() => {
-        let modals = document.getElementsByClassName('modal-dialog');
-        if (modals.length > 0) {
-            modals[modals.length - 1].style.width = '1400px';
-        }
-    }, 300);
 
     const f = dialog.fields_dict;
     dialog.selected_item = null;
@@ -627,6 +615,7 @@ function open_confirmation_dialog(selected, report) {
 
     let d = new frappe.ui.Dialog({
         'title': __('Confirm Material Request'),
+        'size': 'large',
         'fields': [
             { fieldtype: 'Data', label: __('Item Name'), fieldname: 'item_name', read_only: 1, default: selected.item_name },
             { fieldtype: 'Data', label: __('Supplier Name'), fieldname: 'supplier_name', read_only: 1, default: selected.supplier_name },
@@ -649,7 +638,7 @@ function open_confirmation_dialog(selected, report) {
             { fieldtype: 'Column Break' },
 
             { fieldtype: 'Data', label: __('Microsynth Item Code'), fieldname: 'item_code', read_only: 1, default: selected.name },
-            { fieldtype: 'Date', label: __('Required by'), fieldname: 'schedule_date', reqd: true, default: default_schedule_date },
+            { fieldtype: 'Date', label: __('Required by'), fieldname: 'schedule_date', reqd: true, default: selected.lead_time_days ? default_schedule_date : null },
             ...(conversion_field ? [conversion_field] : []),
             { fieldtype: 'HTML', fieldname: 'order_preview' },
 
@@ -677,7 +666,7 @@ function open_confirmation_dialog(selected, report) {
                 },
                 callback(r) {
                     if (!r.exc && r.message) {
-                        const link = `<a href="/desk#Form/Material Request/${r.message}" target="_blank">${r.message}</a>`;
+                        const link = `<a href="/app/material-request/${r.message}" target="_blank">${r.message}</a>`;
                         frappe.show_alert({message: __('Material Request created and submitted: {0}', [link]), indicator: 'green'});
                         d.hide();
                         report.refresh();
@@ -721,19 +710,13 @@ function open_confirmation_dialog(selected, report) {
 
     d.fields_dict.qty.$input.on('input', update_order_preview);
     update_order_preview();
-    // Force wider dialog
-    setTimeout(() => {
-        let modals = document.getElementsByClassName('modal-dialog');
-        if (modals.length > 0) {
-            modals[modals.length - 1].style.width = '800px';
-        }
-    }, 400);
 }
 
 
 function open_item_request_dialog(report, item_name, supplier_name, supplier_part_no) {
     let d = new frappe.ui.Dialog({
         'title': __('New Item Request'),
+        'size': 'large',
         'fields': [
             // Left column
             {fieldtype:'Link', label: __('Company'), fieldname:'company', options: 'Company', reqd: 1, read_only: 1, default: report.get_filter_value('company') || frappe.defaults.get_default('company') || 'Microsynth AG'},
@@ -792,7 +775,7 @@ function open_item_request_dialog(report, item_name, supplier_name, supplier_par
             {fieldtype:'Column Break'},
 
             // Right column
-            {fieldtype:'Date', label: __('Required by'), fieldname:'schedule_date', default: frappe.datetime.add_days(frappe.datetime.nowdate(), 30)},
+            {fieldtype:'Date', label: __('Required by'), fieldname:'schedule_date', reqd: 1},
             {fieldtype:'Data', label: __('Supplier Name'), fieldname:'supplier_name', default: supplier_name || ''},
             {fieldtype:'Data', label: __('Supplier Item Code (can be N/A)'), fieldname:'supplier_part_no', default: supplier_part_no || '', reqd: 1},
             {fieldtype:'Link', label: __('Currency'), fieldname:'currency', options: 'Currency'},
@@ -832,7 +815,12 @@ function open_item_request_dialog(report, item_name, supplier_name, supplier_par
                     }
                 }
             },
-            {fieldtype: 'HTML', fieldname: 'order_preview'},
+            {fieldtype: 'Data', label: __('Material Code'), fieldname: 'material_code', description: 'Optional Oligo Modif. Code / Slims Content Type'},
+            {
+                fieldtype: 'HTML',
+                fieldname: 'order_preview',
+                options: `<div class="text-muted">${__('Fill in quantity, units and pack size to see the order preview.')}</div>`
+            },
 
             {fieldtype:'Section Break'},
 
@@ -868,7 +856,7 @@ function open_item_request_dialog(report, item_name, supplier_name, supplier_par
                 'args': { 'data': values },
                 callback(r) {
                     if (!r.exc) {
-                        const link = `<a href="/desk#Form/Item Request/${r.message}" target="_blank">${r.message}</a>`;
+                        const link = `<a href="/app/item-request/${r.message}" target="_blank">${r.message}</a>`;
                         frappe.msgprint({
                           title: __('Success'),
                           indicator: 'green',
@@ -891,7 +879,7 @@ function open_item_request_dialog(report, item_name, supplier_name, supplier_par
 
         if (!supplier) {
             d.set_df_property('currency', 'read_only', 0);
-            d.refresh_field('currency');
+            d.fields_dict.currency.refresh();
             return;
         }
         frappe.db.get_value(
@@ -912,7 +900,7 @@ function open_item_request_dialog(report, item_name, supplier_name, supplier_par
             } else {
                 d.set_df_property('currency', 'read_only', 0);
             }
-            d.refresh_field('currency');
+            d.fields_dict.currency.refresh();
         });
     };
     // Fetch Purchase UOM from Stock UOM if Stock UOM is set but not Purchase UOM
@@ -924,11 +912,11 @@ function open_item_request_dialog(report, item_name, supplier_name, supplier_par
         }
     };
     d.fields_dict.qty.$input.on('input', update_order_preview);
-    d.fields_dict.purchase_uom.$input.on('input', update_order_preview);
+    d.fields_dict.purchase_uom.df.onchange = update_order_preview;
     d.fields_dict.conversion_factor.$input.on('input', update_order_preview);
-    d.fields_dict.stock_uom.$input.on('input', update_order_preview);
+    d.fields_dict.stock_uom.df.onchange = update_order_preview;
     d.fields_dict.pack_size.$input.on('input', update_order_preview);
-    d.fields_dict.pack_uom.$input.on('input', update_order_preview);
+    d.fields_dict.pack_uom.df.onchange = update_order_preview;
     update_order_preview();
 
 
@@ -938,7 +926,9 @@ function open_item_request_dialog(report, item_name, supplier_name, supplier_par
             || !d.get_value('pack_size')
             || !d.get_value('pack_uom')
         ) {
-            d.fields_dict.order_preview.$wrapper.html('');
+            d.fields_dict.order_preview.$wrapper.html(`
+                <div class="text-muted">${__('Fill in quantity, units and pack size to see the order preview.')}</div>
+            `);
             return;
         }
         const qty = parseFloat(d.get_value('qty')) || 0;

@@ -12,9 +12,12 @@ frappe.ui.form.on('Item', {
 
         // Only show button for Item Group "Purchasing"
         if (frm.doc.item_group === "Purchasing") {
-            frm.add_custom_button(__("Add Location"), function () {
+            frm.add_custom_button(__("Add"), function () {
                 show_add_location_dialog(frm);
-            });
+            }, __("Location"));
+            frm.add_custom_button(__("Delete"), function () {
+                show_delete_location_dialog(frm);
+            }, __("Location"));
 
             if (!frm.doc.__islocal) {
                 frm.add_custom_button(__("Purchase History"), function () {
@@ -49,9 +52,9 @@ frappe.ui.form.on('Item', {
             .map(row => row.supplier_part_no)
             .filter(code => code);
 
+        // Also clear the previous locations when the last assignment was removed.
+        frm.dashboard.clear_comment();
         if (storage_locations.length || supplier_item_codes.length) {
-            // Remove previous dashboard comments
-            frm.dashboard.clear_comment();
 
             const supplierCodesText = supplier_item_codes.length
                 ? `<br><b>Supplier Item Code${supplier_item_codes.length > 1 ? "s" : ""}:</b> ${supplier_item_codes.join(", ")}`
@@ -539,6 +542,55 @@ function show_add_location_dialog(frm) {
 }
 
 
+async function show_delete_location_dialog(frm) {
+    const locations = [...new Set((frm.doc.storage_locations || []).map(row => row.location).filter(Boolean))];
+    if (!locations.length) {
+        frappe.msgprint(__("No storage locations assigned to this Item."));
+        return;
+    }
+
+    const results = await Promise.all(locations.map(location => frappe.call({
+        method: "microsynth.microsynth.purchasing.get_location_path_string",
+        args: { location_name: location }
+    })));
+
+    const dialog = new frappe.ui.Dialog({
+        title: __("Select Storage Locations To Delete"),
+        fields: locations.map((location, index) => ({
+            fieldname: `location_${index}`,
+            fieldtype: "Check",
+            label: frappe.utils.escape_html(results[index].message || location),
+            default: 0
+        })),
+        primary_action_label: __("Delete"),
+        primary_action(values) {
+            const selected = locations.filter((location, index) => values[`location_${index}`]);
+            if (!selected.length) {
+                dialog.hide();
+                return;
+            }
+            dialog.disable_primary_action();
+            frappe.call({
+                method: "microsynth.microsynth.purchasing.delete_locations_from_item",
+                args: { item: frm.doc.name, locations: selected },
+                freeze: true,
+                callback(r) {
+                    if (!r.exc) {
+                        dialog.hide();
+                        frm.reload_doc();
+                        frappe.show_alert(__("Storage location assignments deleted."), 5);
+                    }
+                },
+                always() {
+                    dialog.enable_primary_action();
+                }
+            });
+        }
+    });
+    dialog.show();
+}
+
+
 function refresh_field_states(d) {
     // Retrieve values
     const subsidiary = d.get_value("subsidiary");
@@ -558,6 +610,7 @@ function refresh_field_states(d) {
 
 async function open_correct_stock_dialog(frm) {
     var batch_request_seq = 0;
+    var batch_warehouse;
     const FLOAT_PRECISION = cint(frappe.defaults.get_default("float_precision")) || 2;
 
     var d = new frappe.ui.Dialog({
@@ -791,14 +844,31 @@ async function open_correct_stock_dialog(frm) {
                         return;
                     }
                     d.hide();
-                    frappe.msgprint({
+                    const stock_entries = [
+                        r.message.issue_stock_entry,
+                        r.message.receipt_stock_entry
+                    ].filter(Boolean);
+                    const success_message = __(
+                        "{0} batch(es) corrected.",
+                        [r.message.changed_batches || 0]
+                    );
+                    const confirmation = new frappe.ui.Dialog({
                         title: __("Success"),
                         indicator: "green",
-                        message: __(
-                            "{0} batch(es) corrected.",
-                            [r.message.changed_batches || 0]
-                        )
+                        fields: [{
+                            fieldtype: "HTML",
+                            fieldname: "result",
+                            options: `<p>${frappe.utils.escape_html(success_message)}</p>` +
+                                stock_entries.map(name =>
+                                    `<p><a href="/app/stock-entry/${encodeURIComponent(name)}">${frappe.utils.escape_html(name)}</a></p>`
+                                ).join("")
+                        }],
+                        primary_action_label: __("Close"),
+                        primary_action() {
+                            confirmation.hide();
+                        }
                     });
+                    confirmation.show();
                     frm.reload_doc();
                 },
                 error: function() {
@@ -814,8 +884,12 @@ async function open_correct_stock_dialog(frm) {
     });
 
     function load_batches() {
-        var request_id = ++batch_request_seq;
         var warehouse = d.get_value("warehouse");
+        if (warehouse === batch_warehouse) {
+            return;
+        }
+        batch_warehouse = warehouse;
+        var request_id = ++batch_request_seq;
         if (!warehouse) {
             return;
         }
@@ -839,10 +913,25 @@ async function open_correct_stock_dialog(frm) {
                     };
                 });
                 var table_field = d.fields_dict.batch_table;
-                table_field.df.data = rows;
+                var existing_rows = table_field.df.data || [];
+                rows = rows.map(function(row, index) {
+                    var existing_row = existing_rows[index];
+                    if (!existing_row) {
+                        return row;
+                    }
+                    Object.assign(existing_row, row);
+                    return existing_row;
+                });
+                existing_rows.splice(0, existing_rows.length, ...rows);
+                table_field.df.data = existing_rows;
 
                 if (table_field.grid) {
                     table_field.grid.refresh();
+                }
+            },
+            error: function() {
+                if (request_id === batch_request_seq) {
+                    batch_warehouse = undefined;
                 }
             }
         });

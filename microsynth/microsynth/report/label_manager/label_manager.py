@@ -11,24 +11,28 @@ from microsynth.microsynth.seqblatt import set_status
 
 def get_columns(filters):
     return [
-        {"label": _("Label Barcode"), "fieldname": "label_id", "fieldtype": "Data", "width": 100 },
+        {"label": _("Label Barcode"), "fieldname": "label_id", "fieldtype": "Data", "width": 120 },
         {"label": _("Status"), "fieldname": "status", "fieldtype": "Data", "width": 75 },
-        {"label": _("Customer"), "fieldname": "customer", "fieldtype": "Link", "options": "Customer", "width": 75 },
+        {"label": _("Customer"), "fieldname": "customer", "fieldtype": "Link", "options": "Customer", "width": 90 },
         {"label": _("Customer Name"), "fieldname": "customer_name", "fieldtype": "Data", "width": 175 },
-        {"label": _("Contact"), "fieldname": "contact", "fieldtype": "Link", "options": "Contact", "width": 70 },
-        {"label": _("Sales Order"), "fieldname": "sales_order", "fieldtype": "Link", "options": "Sales Order", "width": 125 },
-        {"label": _("Web Order ID"), "fieldname": "web_order_id_html", "fieldtype": "Data", "width": 95 },
-        {"label": _("Item"), "fieldname": "item_code", "fieldtype": "Link", "options": "Item", "width": 250 },
+        {"label": _("Contact"), "fieldname": "contact", "fieldtype": "Link", "options": "Contact", "width": 90 },
+        {"label": _("Sales Order"), "fieldname": "sales_order", "fieldtype": "Link", "options": "Sales Order", "width": 170 },
+        {"label": _("Web Order ID"), "fieldname": "web_order_id_html", "fieldtype": "Data", "width": 115 },
+        {"label": _("Item"), "fieldname": "item_code", "fieldtype": "Link", "options": "Item", "width": 280 },
         #{"label": _("Item Name"), "fieldname": "item_name", "fieldtype": "Data", "width": 200 },  # not necessary, gets automatically pulled into Item Code
-        {"label": _("Registered"), "fieldname": "registered", "fieldtype": "Check", "width": 80 },
-        {"label": _("Registered To"), "fieldname": "registered_to", "fieldtype": "Link", "options": "Contact", "width": 100 },
-        {"label": _("Sequencing Label"), "fieldname": "name", "fieldtype": "Link", "options": "Sequencing Label", "width": 115 },
-        {"label": _("Created on"), "fieldname": "creation", "fieldtype": "Date", "width": 125 },
+        {"label": _("Registered"), "fieldname": "registered", "fieldtype": "Check", "width": 100 },
+        {"label": _("Registered To"), "fieldname": "registered_to", "fieldtype": "Link", "options": "Contact", "width": 120 },
+        {"label": _("Sequencing Label"), "fieldname": "name", "fieldtype": "Link", "options": "Sequencing Label", "width": 150 },
+        {"label": _("Created on"), "fieldname": "creation", "fieldtype": "Date", "width": 105 },
     ]
 
 
 def get_data(filters):
     if not filters:
+        return []
+    web_order_id = filters.get('web_order_id')
+    if web_order_id and (not isinstance(web_order_id, str) or not re.fullmatch(r'[0-9]{7}', web_order_id)):
+        # frappe.msgprint("Web Order ID must consist of exactly 7 digits.")
         return []
     conditions = ""
 
@@ -55,7 +59,11 @@ def get_data(filters):
         to_barcode = filters.get('to_barcode').strip().replace(" ", "")
         if from_barcode.isnumeric() and to_barcode.isnumeric():
             if len(from_barcode) != len(to_barcode):
-                frappe.throw("From Barcode and To Barcode need to have the same length. Please use leading zeros if necessary.")
+                frappe.msgprint("From Barcode and To Barcode need to have the same length. Please use leading zeros if necessary.")
+                return []
+            if int(from_barcode) > int(to_barcode):
+                frappe.msgprint("From Barcode must be less than or equal to To Barcode.")
+                return []
             barcode_list = ','.join(f'"{i:0{len(to_barcode)}d}"' for i in range(int(from_barcode), int(to_barcode) + 1))
             conditions += f" AND `tabSequencing Label`.`label_id` IN ({barcode_list}) "
             #conditions += f"AND `tabSequencing Label`.`label_id` BETWEEN '{filters.get('from_barcode')}' AND '{filters.get('to_barcode')}'"  # leads to false positive search results
@@ -63,11 +71,19 @@ def get_data(filters):
             from_prefix = ''.join([i for i in from_barcode if not i.isdigit()])
             to_prefix = ''.join([i for i in to_barcode if not i.isdigit()])
             if from_prefix != to_prefix:
-                frappe.throw("From Barcode and To Barcode need to have the same Prefix.")
+                frappe.msgprint("From Barcode and To Barcode need to have the same Prefix.")
+                return []
             from_barcode = re.sub("[^0-9]", "", from_barcode)
             to_barcode = re.sub("[^0-9]", "", to_barcode)
+            if not from_barcode or not to_barcode:
+                frappe.msgprint("From Barcode and To Barcode must contain a number.")
+                return []
             if len(from_barcode) != len(to_barcode):
-                frappe.throw("From Barcode and To Barcode need to have the same length.")
+                frappe.msgprint("From Barcode and To Barcode need to have the same length.")
+                return []
+            if int(from_barcode) > int(to_barcode):
+                frappe.msgprint("From Barcode must be less than or equal to To Barcode.")
+                return []
             barcode_list = ','.join(f'"{to_prefix}{i:0{len(to_barcode)}d}"' for i in range(int(from_barcode), int(to_barcode) + 1))
             conditions += f" AND `tabSequencing Label`.`label_id` IN ({barcode_list}) "
     elif (filters.get('from_barcode') or filters.get('to_barcode')) and not conditions:
@@ -93,7 +109,7 @@ def get_data(filters):
                 WHEN `tabSales Order`.`web_order_id` IS NOT NULL
                     AND `tabSales Order`.`web_order_id` != ''
                 THEN CONCAT(
-                    '<a href="/desk#query-report/Sales Document Overview?web_order_id=',
+                    '<a href="/app/query-report/Sales Document Overview?web_order_id=',
                     `tabSales Order`.`web_order_id`,
                     '" target="_blank">',
                     `tabSales Order`.`web_order_id`,

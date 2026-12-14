@@ -8,16 +8,16 @@ from frappe import _
 def get_columns():
     return [
         {"label": _("Payment Entry"), "fieldname": "name", "fieldtype": "Link", "options": "Payment Entry", "width": 100},
-        {"label": _("Posting Date"), "fieldname": "posting_date", "fieldtype": "Date", "width": 90},
+        {"label": _("Posting Date"), "fieldname": "posting_date", "fieldtype": "Date", "width": 110},
         {"label": _("Company"), "fieldname": "company", "fieldtype": "Link", "options": "Company", "width": 155},
         {"label": _("Party Type"), "fieldname": "party_type", "fieldtype": "Data", "width": 80},
-        {"label": _("Party"), "fieldname": "party", "fieldtype": "Data", "width": 145},
+        {"label": _("Party"), "fieldname": "party", "fieldtype": "Data", "width": 100},
         {"label": _("Paid Amount"), "fieldname": "paid_amount", "fieldtype": "Currency", "options": "currency", "width": 100},
         {"label": _("Received Amount"), "fieldname": "received_amount", "fieldtype": "Currency", "options": "currency", "width": 115},
-        {"label": _("Unallocated Amount"), "fieldname": "unallocated_amount", "fieldtype": "Currency", "options": "currency", "width": 130},
+        {"label": _("Unallocated Amount"), "fieldname": "unallocated_amount", "fieldtype": "Currency", "options": "currency", "width": 150},
         #{"label": _("Mode of Payment"), "fieldname": "mode_of_payment", "fieldtype": "Data", "width": 115},
-        {"label": _("Payment Type"), "fieldname": "payment_type", "fieldtype": "Data", "width": 105},
-        {"label": _("Reference No"), "fieldname": "reference_no", "fieldtype": "Data", "width": 205},
+        {"label": _("Payment Type"), "fieldname": "payment_type", "fieldtype": "Data", "width": 120},
+        {"label": _("Reference No"), "fieldname": "reference_no", "fieldtype": "Data", "width": 220},
         {"label": _("Reference Date"), "fieldname": "reference_date", "fieldtype": "Date", "width": 105},
         {"label": _("Remarks"), "fieldname": "remarks", "fieldtype": "Small Text", "width": 1200}
     ]

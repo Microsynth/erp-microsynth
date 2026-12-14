@@ -54,6 +54,7 @@ class QMInstrument(Document):
             if location_path and not location_path.startswith(site_abbreviations.get(self.site, "")):
                 frappe.throw(f"The selected Location '{location_path}' does not match the selected Site '{self.site}'. Please select a Location that is within the selected Site")
 
+    @frappe.whitelist()
     def get_advanced_dashboard(self):
         html = frappe.render_template("microsynth/qms/doctype/qm_instrument/advanced_dashboard.html",
             {
@@ -89,7 +90,7 @@ class QMInstrument(Document):
                 if len(valid_docs) == 1:
                     relating_docs.append(valid_docs[0]['name'])
                 elif len(valid_docs) > 1:
-                    frappe.log_error(f"There seem to be {len(valid_docs)} Valid versions of QM Document LIKE '{without_version}%'.", "qm_document.get_overview")
+                    frappe.log_error(message=f"There seem to be {len(valid_docs)} Valid versions of QM Document LIKE '{without_version}%'.", title="qm_document.get_overview")
                 else:
                     # no valid version -> take the highest version
                     all_versions = frappe.db.sql(f"""
@@ -102,7 +103,7 @@ class QMInstrument(Document):
                     if len(all_versions) > 0:
                         relating_docs.append(all_versions[0]['name'])
                     else:
-                        #frappe.log_error(f"There seem to be no QM Documents LIKE '{without_version}%' with docstatus 1.", "qm_document.get_overview")
+                        #frappe.log_error(message=f"There seem to be no QM Documents LIKE '{without_version}%' with docstatus 1.", title="qm_document.get_overview")
                         continue
         return relating_docs
 
@@ -120,6 +121,8 @@ class QMInstrument(Document):
         """, as_dict=True)
         return changes
 
+    #TODO: check usage of this method and whether it needs to be whitelisted
+    @frappe.whitelist()
     def print_due_label(self):
         """
         Print a label for the due qualifications/verification/calibrations of this instrument to stick on the instrument.
@@ -132,6 +135,7 @@ class QMInstrument(Document):
         return label
 
 
+@frappe.whitelist()
 def get_allowed_category(doctype, txt, searchfield, start, page_len, filters):
     """
     Return all QM Instrument Categories that are not linked on another QM Instrument Category via QM Instrument Category Link, i.e. that are not used as subcategory in another category.
@@ -149,6 +153,7 @@ def get_allowed_category(doctype, txt, searchfield, start, page_len, filters):
     )
 
 
+@frappe.whitelist()
 def get_allowed_subcategory_for_category(doctype, txt, searchfield, start, page_len, filters):
     """
     bench execute microsynth.qms.doctype.qm_instrument.qm_instrument.get_allowed_subcategory_for_category --kwargs "{'doctype': 'QM Instrument', 'txt': '', 'searchfield': 'name', 'start': 0, 'page_len': 20, 'filters': {'category': 'Sequencing'}}"

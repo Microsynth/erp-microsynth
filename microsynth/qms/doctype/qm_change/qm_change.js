@@ -31,7 +31,7 @@ frappe.ui.form.on('QM Change', {
     refresh: function(frm) {
         // remove option to attach files depending on status
         if (["Closed", "Cancelled"].includes(frm.doc.status) || !(frappe.session.user === frm.doc.created_by || frappe.user.has_role('QAU'))) {
-            var attach_btns = document.getElementsByClassName("add-attachment");
+            var attach_btns = document.getElementsByClassName("add-attachment-btn");
             for (var i = 0; i < attach_btns.length; i++) {
                 attach_btns[i].style.visibility = "hidden";
             }
@@ -134,7 +134,6 @@ frappe.ui.form.on('QM Change', {
             cur_frm.set_df_property('device_classification', 'read_only', true);
             cur_frm.set_df_property('risk_classification', 'read_only', true);
             cur_frm.set_df_property('impact', 'read_only', true);
-            cur_frm.get_field("impact").grid.fields_map['impact_answer'].read_only = 1;  // cur_frm.get_field("impact").grid.docfields[1].read_only = 1;
             if (frm.doc.regulatory_classification != 'GMP') {
                 cur_frm.set_df_property('impact', 'hidden', true);
             }
@@ -180,15 +179,6 @@ frappe.ui.form.on('QM Change', {
             cur_frm.set_df_property('closure_comments', 'read_only', true);
         }
 
-        // Reference fields can be edited in all status unequals Cancelled
-        if (frm.doc.docstatus < 2) {
-            cur_frm.set_df_property('qm_documents', 'read_only', false);
-            cur_frm.set_df_property('customers', 'read_only', false);
-        } else {
-            cur_frm.set_df_property('qm_documents', 'read_only', true);
-            cur_frm.set_df_property('customers', 'read_only', true);
-        }
-
         // lock all fields (except References) of CC type "procurement" in status
         // "Assessment & Classification" and "Planning" for all non-QAU users
         if ((["Assessment & Classification", "Planning"].includes(frm.doc.status)
@@ -198,8 +188,6 @@ frappe.ui.form.on('QM Change', {
             || (["Closed", "Cancelled"].includes(frm.doc.status)
                 || !(frappe.session.user === frm.doc.created_by || frappe.user.has_role('QAU')))) {
             cur_frm.set_df_property('cc_type', 'read_only', true);
-            cur_frm.set_df_property('qm_documents', 'read_only', true);
-            cur_frm.set_df_property('customers', 'read_only', true);
             cur_frm.set_df_property('qm_process', 'read_only', true);
             cur_frm.set_df_property('title', 'read_only', true);
             cur_frm.set_df_property('company', 'read_only', true);
@@ -221,6 +209,31 @@ frappe.ui.form.on('QM Change', {
             frm.set_df_property('current_state', 'hidden', false);
         }
 
+        // Apply the strict edit rules after the status-specific field settings above.
+        var is_qau = frappe.user.has_role('QAU');
+        var can_edit_impact = is_qau
+            && ['Draft', 'Created', 'Assessment & Classification'].includes(frm.doc.status)
+            && frm.doc.regulatory_classification === 'GMP';
+        var can_edit_impact_answer = is_qau
+            && ['Draft', 'Created', 'Assessment & Classification', 'Planning', 'Implementation'].includes(frm.doc.status)
+            && frm.doc.regulatory_classification === 'GMP';
+        cur_frm.set_df_property('impact', 'read_only', !can_edit_impact_answer);
+        var impact_grid = cur_frm.get_field('impact').grid;
+        impact_grid.update_docfield_property('qm_change_impact', 'read_only', !can_edit_impact);
+        impact_grid.update_docfield_property('impact_answer', 'read_only', !can_edit_impact_answer);
+        cur_frm.refresh_field('impact');
+
+        if (frm.doc.status === 'Assessment & Classification') {
+            ['regulatory_classification', 'impact_description', 'risk_classification'].forEach(function(fieldname) {
+                cur_frm.set_df_property(fieldname, 'read_only', !is_qau);
+            });
+        }
+
+        var can_edit_references = !['Closed', 'Cancelled'].includes(frm.doc.status)
+            && (frappe.session.user === frm.doc.created_by || is_qau);
+        ['qm_documents', 'customers', 'instruments', 'computerised_systems'].forEach(function(fieldname) {
+            cur_frm.set_df_property(fieldname, 'read_only', !can_edit_references);
+        });
 
         // BUTTONS
 
@@ -695,7 +708,8 @@ function change_creator() {
              'fieldtype': 'Link',
              'label': __('New Creator'),
              'reqd': 1,
-             'options': 'User'
+             'options': 'User',
+             'get_query': get_system_user_query()
             }
         ],
         function(values){
@@ -800,7 +814,7 @@ function create_qm_decision(decision, from_status, to_status) {
                                             }
                                         });
                                         if (decision == "Reject") {
-                                            frappe.show_alert("Rejected with <a href='/desk#Form/QM Decision/" + qm_decision + "'>" + qm_decision + "</a> and notified creator.");
+                                            frappe.show_alert("Rejected with <a href='/app/qm-decision/" + qm_decision + "'>" + qm_decision + "</a> and notified creator.");
                                             cur_frm.reload_doc();
                                         } else {
                                             set_status(to_status);
@@ -827,7 +841,14 @@ function request_impact_assessment() {
     frappe.prompt([
         {'fieldname': 'title', 'fieldtype': 'Data', 'label': __('Title'), 'reqd': 1},
         {'fieldname': 'qm_process', 'fieldtype': 'Link', 'options': 'QM Process', 'default': cur_frm.doc.qm_process, 'label': __('Process'), 'reqd': 1},
-        {'fieldname': 'creator', 'fieldtype': 'Link', 'label': __('Responsible Person'), 'options':'User', 'reqd': 1},
+        {
+            'fieldname': 'creator',
+            'fieldtype': 'Link',
+            'label': __('Responsible Person'),
+            'options': 'User',
+            'reqd': 1,
+            'get_query': get_system_user_query()
+        },
         {'fieldname': 'due_date', 'fieldtype': 'Date', 'label': __('Due date'), 'reqd': 1}
     ],
     function(values){
@@ -844,7 +865,7 @@ function request_impact_assessment() {
             "callback": function(response) {
                 cur_frm.reload_doc();
                 frappe.show_alert( __("QM Impact Assessment created") +
-                            ": <a href='/desk#Form/QM Impact Assessment/" +
+                            ": <a href='/app/qm-impact-assessment/" +
                             response.message + "'>" + response.message +
                             "</a>"
                         );
@@ -860,7 +881,14 @@ function request_qm_action(action_type) {
     frappe.prompt([
         {'fieldname': 'title', 'fieldtype': 'Data', 'label': __('Title'), 'reqd': 1},
         {'fieldname': 'qm_process', 'fieldtype': 'Link', 'options': 'QM Process', 'default': cur_frm.doc.qm_process, 'label': __('Process'), 'reqd': 1},
-        {'fieldname': 'responsible_person', 'fieldtype': 'Link', 'label': __('Responsible Person'), 'options':'User', 'reqd': 1},
+        {
+            'fieldname': 'responsible_person',
+            'fieldtype': 'Link',
+            'label': __('Responsible Person'),
+            'options': 'User',
+            'reqd': 1,
+            'get_query': get_system_user_query()
+        },
         {'fieldname': 'due_date', 'fieldtype': 'Date', 'label': __('Due date'), 'reqd': 1},
         {'fieldname': 'description', 'fieldtype': 'Text', 'label': __('Description')}
     ],
@@ -880,7 +908,7 @@ function request_qm_action(action_type) {
             "callback": function(response) {
                 cur_frm.reload_doc();
                 frappe.show_alert( __(action_type + " created") +
-                            ": <a href='/desk#Form/QM Action/" +
+                            ": <a href='/app/qm-action/" +
                             response.message + "'>" + response.message +
                             "</a>"
                         );

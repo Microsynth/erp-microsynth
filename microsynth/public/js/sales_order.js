@@ -1,15 +1,4 @@
 /* Custom script extension for Sales Order */
-
-// extend/create dashboard
-cur_frm.dashboard.add_transactions([
-    {
-        'label': __("Fulfillment"),
-        'items': ["Tracking Code"]
-    }
-]);
-
-
-/* Custom script extension for Sales Order */
 frappe.ui.form.on('Sales Order', {
     refresh(frm) {
         // allow Accounts Manager to add Web Order ID if not yet set
@@ -38,7 +27,7 @@ frappe.ui.form.on('Sales Order', {
         if (!frm.doc.__islocal && frm.doc.docstatus == 1) {
             has_intercompany_order(frm).then(response => {
                 if (response.message){
-                    frm.dashboard.add_comment("Please also see <a href='/desk#Form/Sales Order/" + response.message + "'>" + response.message + "</a>", 'green', true);
+                    frm.dashboard.add_comment("Please also see <a href='/app/sales-order/" + response.message + "'>" + response.message + "</a>", 'green', true);
                 }
             });
         }
@@ -47,6 +36,15 @@ frappe.ui.form.on('Sales Order', {
         if (!frm.doc.__islocal && frm.doc.docstatus == 0 && !(/^\d+$/.test(frm.doc.customer))) {
             cur_frm.dashboard.clear_comment();
             frm.dashboard.add_comment( __("Are you sure to continue with a <b>manually created Customer</b>? Please check to change for a Customer created by the webshop with a numeric ID."), 'red', true);
+        }
+
+        // A manually created, not yet saved Sales Order must not keep distributor fields
+        if (frm.doc.__islocal && frm.doc.customer == frm.doc.order_customer) {
+            ["order_customer", "order_tax_id", "order_customer_display"].forEach(fieldname => {
+                if (frm.doc[fieldname]) {
+                    frm.set_value(fieldname, "");
+                }
+            });
         }
 
         if (!frm.doc.__islocal && frm.doc.docstatus == 1) {
@@ -307,13 +305,20 @@ function fetch_default_company_from_customer(customer) {
         "callback": function(response) {
             let customer_doc = response.message;
             if (customer_doc && customer_doc.default_company) {
-                if (cur_frm.doc.__islocal) {
+                const has_quotation = (cur_frm.doc.items || []).some(item => item.prevdoc_docname);
+                if (cur_frm.doc.__islocal && !has_quotation) {
                     cur_frm.set_value("company", customer_doc.default_company);
+                } else if (cur_frm.doc.__islocal && has_quotation && cur_frm.doc.company !== customer_doc.default_company) {
+                    frappe.msgprint({
+                        title: __('Company Mismatch'),
+                        indicator: 'orange',
+                        message: __("The selected Customer <b>" + customer + "</b> has Default Company <b>{0}</b> which is different from Company <b>{1}</b> set on this Sales Order derived from the <b>Quotation</b>. Please check the Company field on the Quotation and on this Sales Order.", [customer_doc.default_company, cur_frm.doc.company])
+                    });
                 } else if (cur_frm.doc.company !== customer_doc.default_company) {
                     frappe.msgprint({
                         title: __('Company Mismatch'),
                         indicator: 'orange',
-                        message: __("The selected Customer has Default Company {0} which is different from Company {1} set on this Sales Order. Please check the Company field.", [customer_doc.default_company, cur_frm.doc.company])
+                        message: __("The selected Customer <b>" + customer + "</b> has Default Company <b>{0}</b> which is different from Company <b>{1}</b> set on this Sales Order. Please check the <b>Company</b> field.", [customer_doc.default_company, cur_frm.doc.company])
                     });
                 }
             }

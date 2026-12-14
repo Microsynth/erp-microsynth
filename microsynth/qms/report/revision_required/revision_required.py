@@ -54,7 +54,8 @@ def get_data(filters):
     for qm_doc in data:
         qmres = frappe.get_all("QM Revision", filters={'docstatus': 0, 'document_name': qm_doc['name'], 'document_type': 'QM Document'}, fields=['name', 'creation', 'revisor', 'due_date', 'comments'])
         if len(qmres) > 1:
-            frappe.throw(f"There are {len(qmres)} QM Revision Drafts for QM Document {qm_doc['name']}. Please submit or force cancel all of them except max. one.")
+            frappe.msgprint(f"There are {len(qmres)} QM Revision Drafts for QM Document {qm_doc['name']}. Please submit or force cancel all of them except max. one.")
+            return []
         elif len(qmres) == 1:
             qm_doc['revision'] = qmres[0]['name']
             qm_doc['revision_creation_date'] = qmres[0]['creation']

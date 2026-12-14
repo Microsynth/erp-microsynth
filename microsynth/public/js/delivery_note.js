@@ -1,12 +1,4 @@
 /* Custom script extension for Delivery Note */
-
-cur_frm.dashboard.add_transactions([
-    {
-        'label': 'Reference',
-        'items': ['Customs Declaration']
-    }
-]);
-
 frappe.ui.form.on('Delivery Note', {
     refresh(frm) {
         locals.prevdoc_checked = false;
@@ -76,7 +68,7 @@ frappe.ui.form.on('Delivery Note', {
         if (!frm.doc.__islocal && frm.doc.docstatus == 1) {
             has_intercompany_order(frm).then(response => {
                 if (response.message){
-                    frm.dashboard.add_comment("Please also see <a href='/desk#Form/Sales Order/" + response.message + "'>" + response.message + "</a>", 'green', true);
+                    frm.dashboard.add_comment("Please also see <a href='/app/sales-order/" + response.message + "'>" + response.message + "</a>", 'green', true);
                 }
             });
         }

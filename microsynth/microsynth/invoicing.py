@@ -23,8 +23,7 @@ import frappe
 from frappe import _
 from frappe.utils.pdf import get_pdf
 from frappe.utils.background_jobs import enqueue
-from frappe.utils import cint, get_url_to_form, flt
-from frappe.core.doctype.communication.email import make
+from frappe.utils import cint, get_url_to_form, flt, getdate
 from frappe.desk.form.load import get_attachments
 
 from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice as make_sales_invoice_from_so
@@ -140,10 +139,10 @@ def make_collective_invoices(delivery_notes):
 
         # validation:
         if len(set(customers)) != 1:
-            frappe.log_error("The provided Delivery Notes do not have a single customer.\nDelivery Notes: {0}\nCustomers: {1}".format(delivery_notes, customers), "invocing.make_collective_invoices")
+            frappe.log_error(message="The provided Delivery Notes do not have a single customer.\nDelivery Notes: {0}\nCustomers: {1}".format(delivery_notes, customers), title="invocing.make_collective_invoices")
             return invoices
         if len(set(companies)) != 1:
-            frappe.log_error("The provided Delivery Notes are not from a single company.\nDelivery Notes: {0}\nCompanies: {1}".format(delivery_notes, companies), "invocing.make_collective_invoices")
+            frappe.log_error(message="The provided Delivery Notes are not from a single company.\nDelivery Notes: {0}\nCompanies: {1}".format(delivery_notes, companies), title="invocing.make_collective_invoices")
             return invoices
 
         customer = customers[0]
@@ -174,7 +173,7 @@ def make_collective_invoices(delivery_notes):
                                 filtered_dns.append(d)
                                 credit = credit - total
                             else:
-                                frappe.log_error("Delivery Note '{0}': \nInsufficient credit for customer {1}".format(d, customer), "invocing.async_create_invoices")
+                                frappe.log_error(message="Delivery Note '{0}': \nInsufficient credit for customer {1}".format(d, customer), title="invocing.async_create_invoices")
                         else:
                             # there is no credit account
                             filtered_dns.append(d)
@@ -219,14 +218,14 @@ def fetch_sales_order_id(delivery_note_id):
 
     if len(sales_order_ids) > 1:
         msg = f"Delivery Note '{delivery_note_id}': Multiple Sales Orders found: {', '.join(list(sales_order_ids))}"
-        # frappe.log_error(msg, "invoicing.fetch_sales_orders")
+        # frappe.log_error(message=msg, title="invoicing.fetch_sales_orders")
         frappe.throw(msg)
     elif len(sales_order_ids) == 1:
         so_id = next(iter(sales_order_ids))
         return so_id, dn_doc
     else:
         msg = f"Delivery Note '{delivery_note_id}': No Sales Order found.", "invoicing.async_create_invoices"
-        # frappe.log_error(msg, "invoicing.fetch_sales_orders")
+        # frappe.log_error(message=msg, title="invoicing.fetch_sales_orders")
         frappe.throw(msg)
 
 
@@ -284,9 +283,9 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
         insufficient_credit_warnings = {}
 
         for dn in all_invoiceable:
+            opened_sales_order = None
             try:
                 # Check if Sales Order is Closed.
-                opened_sales_order = None
                 so_id, dn_doc = fetch_sales_order_id(dn.get('delivery_note'))
                 so_status = frappe.get_value("Sales Order", so_id, "status")
                 if so_status == 'Closed':
@@ -323,7 +322,7 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
                                     rendered_subject = frappe.render_template(email_template.subject, {'delivery_note_id': dn_doc.name})
                                     rendered_message = frappe.render_template(email_template.response, {'delivery_note_id': dn_doc.name, 'reason': reason})
                                     send_email_from_template(email_template, rendered_message, rendered_subject)
-                                    #frappe.log_error(f"{reason} Going to skip invoicing. Send an automatic email.", "invoicing.async_create_invoices")
+                                    #frappe.log_error(message=f"{reason} Going to skip invoicing. Send an automatic email.", title="invoicing.async_create_invoices")
                     else:
                         # send and log an error and skip invoicing
                         reason = f"Sales Order {so_id} of Delivery Note {dn_doc.name} is Closed and the Delivery Note does not contain Item {' or '.join(allowed_items)} that would allow invoicing anyway."
@@ -331,7 +330,7 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
                         rendered_subject = frappe.render_template(email_template.subject, {'delivery_note_id': dn_doc.name})
                         rendered_message = frappe.render_template(email_template.response, {'delivery_note_id': dn_doc.name, 'reason': reason})
                         send_email_from_template(email_template, rendered_message, rendered_subject)
-                        #frappe.log_error(f"{reason} Going to skip invoicing. Send an automatic email.", "invoicing.async_create_invoices")
+                        #frappe.log_error(message=f"{reason} Going to skip invoicing. Send an automatic email.", title="invoicing.async_create_invoices")
                         continue
 
                 # # TODO: implement for other export categories
@@ -345,7 +344,7 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
 
                 if cint(dn.get('is_punchout') == 1) and mode != "Electronic":  # should never be true anymore due to filtering out punchout Delivery Notes above
                     # All punchout invoices must be send electronically
-                    frappe.log_error("Cannot invoice {0}: \nPunchout invoices must be send electronically".format(delivery_note_id), "invoicing.async_create_invoices")
+                    frappe.log_error(message="Cannot invoice {0}: \nPunchout invoices must be send electronically".format(delivery_note_id), title="invoicing.async_create_invoices")
                     continue
 
                 # process punchout orders separately
@@ -377,7 +376,7 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
                             rendered_subject = frappe.render_template(email_template.subject, {'delivery_note_id': delivery_note_id})
                             rendered_message = frappe.render_template(email_template.response, {'delivery_note_id': delivery_note_id, 'reason': reason})
                             send_email_from_template(email_template, rendered_message, rendered_subject)
-                            #frappe.log_error(f"{reason} Going to skip invoicing. Send an automatic email.", "invoicing.async_create_invoices")
+                            #frappe.log_error(message=f"{reason} Going to skip invoicing. Send an automatic email.", title="invoicing.async_create_invoices")
                             skip_dn = True
                             break
                     if skip_dn:
@@ -401,7 +400,7 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
                         if dn.get('product_type') and ca_product_types:
                             if dn.get('product_type') not in ca_product_types:
                                 msg = f"WARNING: Delivery Note '{delivery_note_id}': Credit Account '{credit_account_id}' is not applicable for product type '{dn.get('product_type')}'. Please check manually."
-                                frappe.log_error(msg, "invoicing.async_create_invoices")
+                                frappe.log_error(message=msg, title="invoicing.async_create_invoices")
                             credit += get_credit_account_balance(credit_account_id)
 
                     total = frappe.get_value("Delivery Note", delivery_note_id, "total")
@@ -445,7 +444,7 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
 
             except Exception as err:
                 message = f"Cannot invoice {dn.get('delivery_note')}: \n{err}\n{traceback.format_exc()}"
-                frappe.log_error(message, "invoicing.async_create_invoices")
+                frappe.log_error(message=message, title="invoicing.async_create_invoices")
                 #print(message)
             finally:
                 if opened_sales_order:
@@ -490,7 +489,7 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
                     rendered_message = frappe.render_template(email_template.response, values_to_render)
                     send_email_from_template(email_template, rendered_message, rendered_subject)
                 except Exception as e:
-                    frappe.log_error(f"Unable to send an email about insufficient Customer Credits to Customer '{dn_customer}' due to the following error:\n{e}\n\n{warnings=}")
+                    frappe.log_error(message=f"Unable to send an email about insufficient Customer Credits to Customer '{dn_customer}' due to the following error:\n{e}\n\n{warnings=}", title="invoicing.async_create_invoices")
 
     elif mode == "CarloErba":
         invoices = make_carlo_erba_invoices(company = company)
@@ -504,7 +503,7 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
         for dn in all_invoiceable:
             # TODO process other invoicing methods
             if dn.get('invoicing_method') not in  ["Email", "Post", "Intercompany", "Chorus", "X-Rechnung", "Peppol", "Scientist"]:
-                frappe.log_error("Cannot invoice {0}: \nThe invoicing method '{1}' is not implemented for collective billing".format(dn.get('delivery_note'), dn.get('invoicing_method')), "invoicing.async_create_invoices")
+                frappe.log_error(message="Cannot invoice {0}: \nThe invoicing method '{1}' is not implemented for collective billing".format(dn.get('delivery_note'), dn.get('invoicing_method')), title="invoicing.async_create_invoices")
                 continue
 
             if (cint(dn.get('collective_billing')) == 1 and
@@ -530,7 +529,8 @@ def async_create_invoices(mode, company, customer, is_monthly_collective_run=Fal
                     transmit_sales_invoice(invoice)
 
             except Exception as err:
-                frappe.log_error("Cannot create collective invoice for customer {0}: \n{1}".format(c, err), "invoicing.async_create_invoices")
+                msg = f"Cannot create collective invoice for customer {c}:\n {str(err)}\n{traceback.format_exc()}"
+                frappe.log_error(message=msg, title="invoicing.async_create_invoices")
     else:
         frappe.throw("Unknown mode '{0}' for async_create_invoices".format(mode))
 
@@ -622,7 +622,7 @@ def make_invoice(delivery_note):
     else:
         goodwill_days = 5
     # for payment reminders: set goodwill period
-    sales_invoice.exclude_from_payment_reminder_until = datetime.strptime(sales_invoice.due_date, "%Y-%m-%d") + timedelta(days=goodwill_days)
+    sales_invoice.exclude_from_payment_reminder_until = getdate(sales_invoice.due_date) + timedelta(days=goodwill_days)
     sales_invoice.submit()
     # in case of customer credit, this will be covered by the sales_invoice:on_submit hook
 
@@ -666,7 +666,7 @@ def make_punchout_invoice(delivery_note):
     if len(sales_orders) == 1:
         sales_order = frappe.get_doc("Sales Order", sales_orders[0])
     else:
-        frappe.log_error("The delivery note '{0}' originates from none or multiple sales orders".format(delivery_note.name), "invoicing.make_punchout_invoice")
+        frappe.log_error(message="The delivery note '{0}' originates from none or multiple sales orders".format(delivery_note.name), title="invoicing.make_punchout_invoice")
         return None
 
     # set the punchout shop
@@ -675,7 +675,7 @@ def make_punchout_invoice(delivery_note):
     elif sales_order.punchout_shop is not None:
         punchout_shop = frappe.get_doc("Punchout Shop", sales_order.punchout_shop)
     else:
-        frappe.log_error("Cannot invoice delivery note '{0}': Punchout Shop is not defined".format(delivery_note.name), "invoicing.make_punchout_invoice")
+        frappe.log_error(message="Cannot invoice delivery note '{0}': Punchout Shop is not defined".format(delivery_note.name), title="invoicing.make_punchout_invoice")
         return None
 
     sales_invoice_content = make_sales_invoice(delivery_note.name)
@@ -706,7 +706,7 @@ def make_punchout_invoice(delivery_note):
     else:
         goodwill_days = 5
     # for payment reminders: set goodwill period
-    sales_invoice.exclude_from_payment_reminder_until = datetime.strptime(sales_invoice.due_date, "%Y-%m-%d") + timedelta(days=goodwill_days)
+    sales_invoice.exclude_from_payment_reminder_until = getdate(sales_invoice.due_date) + timedelta(days=goodwill_days)
 
     sales_invoice.submit()
     frappe.db.commit()
@@ -726,6 +726,44 @@ def make_punchout_invoices(delivery_notes):
         si = make_punchout_invoice(dn)
         sales_invoices.append(si)
     return sales_invoices
+
+
+def append_delivery_note_to_invoice(delivery_note_name, sales_invoice_doc=None):
+    """
+    Append a DN while preserving the sum of document-level discounts.
+
+    Net Total discounts are prorated by the amount actually mapped.
+    Percentage discounts become fixed amounts so they cannot affect unrelated deliveries.
+    """
+    dn_doc = frappe.get_doc("Delivery Note", delivery_note_name)
+    si_discount = flt(sales_invoice_doc.discount_amount) if sales_invoice_doc else 0
+    si_basis = sales_invoice_doc.apply_discount_on if sales_invoice_doc else "Net Total"
+    si_total = flt(sales_invoice_doc.total) if sales_invoice_doc else 0
+    dn_discount = flt(dn_doc.discount_amount)
+
+    if sales_invoice_doc and (dn_doc.company != sales_invoice_doc.company or dn_doc.currency != sales_invoice_doc.currency):
+        frappe.throw(f"Cannot append Delivery Note {delivery_note_name}: company and currency must match the Sales Invoice.")
+    if dn_discount and si_discount and dn_doc.apply_discount_on != si_basis:
+        frappe.throw(f"Cannot append Delivery Note {delivery_note_name}: Additional Discounts on Net Total and Grand Total cannot be combined.")
+
+    new_si_doc = make_sales_invoice(source_name=delivery_note_name, target_doc=sales_invoice_doc)
+    mapped_total = flt(new_si_doc.total) - si_total
+    if dn_discount:
+        if flt(dn_doc.total) <= 0 or mapped_total < 0 or flt(mapped_total, 2) > flt(dn_doc.total, 2):
+            frappe.throw(f"Cannot determine the Additional Discount for Delivery Note {delivery_note_name}: invalid mapped total.")
+        if dn_doc.apply_discount_on not in ("Net Total", "Grand Total"):
+            frappe.throw(f"Cannot determine the Additional Discount for Delivery Note {delivery_note_name}: missing or unsupported discount basis.")
+        if dn_doc.apply_discount_on == "Grand Total" and flt(mapped_total, 2) != flt(dn_doc.total, 2):
+            frappe.throw(f"Cannot partially invoice Delivery Note {delivery_note_name} with an Additional Discount on Grand Total in a collective invoice.")
+        # prorates the Delivery Note’s discount when only part of the DN is being invoiced
+        dn_discount *= min(mapped_total / flt(dn_doc.total), 1)
+
+    if sales_invoice_doc:
+        sales_invoice_doc.additional_discount_percentage = 0
+    new_si_doc.apply_discount_on = si_basis if si_discount else dn_doc.apply_discount_on
+    new_si_doc.discount_amount = flt(si_discount + dn_discount, new_si_doc.precision("discount_amount"))
+    new_si_doc.calculate_taxes_and_totals()
+    return new_si_doc
 
 
 def make_collective_invoice(delivery_notes):
@@ -750,15 +788,15 @@ def make_collective_invoice(delivery_notes):
             cleaned_delivery_notes.append(dn)
 
     if len(cleaned_delivery_notes) == 0:
-        # frappe.log_error(f"No delivery note to invoice found:\n{delivery_notes}", "invoicing.make_collective_invoice")
+        # frappe.log_error(message=f"No delivery note to invoice found:\n{delivery_notes}", title="invoicing.make_collective_invoice")
         return None
 
     # create invoice from first delivery note
-    sales_invoice_content = make_sales_invoice(cleaned_delivery_notes[0])
+    sales_invoice_content = append_delivery_note_to_invoice(cleaned_delivery_notes[0])
     if len(cleaned_delivery_notes) > 1:
         for i in range(1, len(cleaned_delivery_notes)):
             # append items from other delivery notes
-            sales_invoice_content = make_sales_invoice(source_name=cleaned_delivery_notes[i], target_doc=sales_invoice_content)
+            sales_invoice_content = append_delivery_note_to_invoice(cleaned_delivery_notes[i], sales_invoice_content)
 
     # compile document
     sales_invoice = frappe.get_doc(sales_invoice_content)
@@ -788,7 +826,7 @@ def make_collective_invoice(delivery_notes):
     else:
         goodwill_days = 5
     # for payment reminders: set goodwill period
-    sales_invoice.exclude_from_payment_reminder_until = datetime.strptime(sales_invoice.due_date, "%Y-%m-%d") + timedelta(days=goodwill_days)
+    sales_invoice.exclude_from_payment_reminder_until = getdate(sales_invoice.due_date) + timedelta(days=goodwill_days)
 
     sales_invoice.submit()
 
@@ -868,13 +906,13 @@ def get_microsynth_zugferd_xml(sales_invoice, verify=True):
         if verify:
             try:
                 if not xml_check_xsd(xml=xml.encode('utf-8')):
-                    frappe.log_error( _("XML validation failed for {0}").format(sales_invoice), "Microsynth ZUGFeRD")
+                    frappe.log_error(message=_("XML validation failed for {0}").format(sales_invoice), title="Microsynth ZUGFeRD")
                     return None
             except Exception as err:
-                frappe.log_error("XML validation error ({2}): {0}\n{1}".format(err, xml, sales_invoice), "Microsynth ZUGFeRD XSD validation")
+                frappe.log_error(message="XML validation error ({2}): {0}\n{1}".format(err, xml, sales_invoice), title="Microsynth ZUGFeRD XSD validation")
         return xml
     except Exception as err:
-        frappe.log_error("Failure during XML generation for {1}: {0}".format(err, sales_invoice), "Microsynth ZUGFeRD")
+        frappe.log_error(message="Failure during XML generation for {1}: {0}".format(err, sales_invoice), title="Microsynth ZUGFeRD")
         return None
 
 
@@ -900,7 +938,7 @@ def get_microsynth_zugferd_pdf(docname, verify=True, format=None, doc=None, doct
             # failed to generate xml, fallback
             return get_pdf(html)
     except Exception as err:
-        frappe.log_error("Unable to create zugferdPDF for {2}: {0}\n{1}".format(err, xml, docname), "Microsynth ZUGFeRD")
+        frappe.log_error(message="Unable to create zugferdPDF for {2}: {0}\n{1}".format(err, xml, docname), title="Microsynth ZUGFeRD")
         # fallback to normal pdf
         return get_pdf(html)
 
@@ -1014,7 +1052,35 @@ def get_address_dict(customer, contact, address, country_codes):
 def create_position_list(sales_invoice, exclude_shipping):
     """
     Create a list of the invoice positions of a sales_invoice as a list of dictionaries.
+    Accept a Sales Invoice document or its name.
+
+    bench execute microsynth.microsynth.invoicing.create_position_list --kwargs "{'sales_invoice': 'SI-BAL-26026916', 'exclude_shipping': True}"
     """
+    if isinstance(sales_invoice, str):
+        sales_invoice = frappe.get_doc("Sales Invoice", sales_invoice)
+
+    def load_position_records(doctype, names, name_field):
+        names = list(dict.fromkeys(names))
+        if not names:
+            return {}, {}
+        records = frappe.get_all(doctype, filters={'name': ['in', names]},
+            fields=['name', 'web_id', name_field])
+        records_by_name = {record['name']: record for record in records}
+        for name in names:
+            if name not in records_by_name:
+                frappe.throw(f"{doctype} {name} not found", frappe.DoesNotExistError)
+        item_rows = frappe.get_all(f"{doctype} Item",
+            filters={'parent': ['in', names], 'parenttype': doctype, 'parentfield': 'items'},
+            fields=['parent', 'item_code', 'qty'], order_by='idx asc')
+        items_by_parent = {name: [] for name in names}
+        for row in item_rows:
+            items_by_parent[row['parent']].append(row)
+        return records_by_name, items_by_parent
+
+    oligos, oligo_items = load_position_records(
+        'Oligo', [row.oligo for row in sales_invoice.oligos], 'oligo_name')
+    samples, sample_items = load_position_records(
+        'Sample', [row.sample for row in sales_invoice.samples], 'sample_name')
     item_details = {}
 
     for item in sales_invoice.items:
@@ -1030,20 +1096,20 @@ def create_position_list(sales_invoice, exclude_shipping):
         position = {}
         number += 1
         rate_total = 0
-        oligo = frappe.get_doc("Oligo", o.oligo)
+        oligo = oligos[o.oligo]
 
-        for n in oligo.items:
-            if n.item_code in item_details:
-                rate_total += n.qty * item_details[n.item_code].rate
+        for row in oligo_items[o.oligo]:
+            if row['item_code'] in item_details:
+                rate_total += row['qty'] * item_details[row['item_code']].rate
 
-            if n.item_code not in used_items:
-                used_items[n.item_code] = n.qty
+            if row['item_code'] not in used_items:
+                used_items[row['item_code']] = row['qty']
             else:
-                used_items[n.item_code] = used_items[n.item_code] + n.qty
+                used_items[row['item_code']] = used_items[row['item_code']] + row['qty']
 
         position["number"] = number
-        position["item"] = "{0}-{1}".format(sales_invoice.web_order_id, oligo.web_id)
-        position["description"] = oligo.oligo_name
+        position["item"] = "{0}-{1}".format(sales_invoice.web_order_id, oligo['web_id'])
+        position["description"] = oligo['oligo_name']
         position["quantity"] = 1
         position["uom"] = "Pcs"
         position["rate"] = rate_total
@@ -1057,20 +1123,20 @@ def create_position_list(sales_invoice, exclude_shipping):
         position = {}
         number += 1
         rate_total = 0
-        sample = frappe.get_doc("Sample", s.sample)
+        sample = samples[s.sample]
 
-        for n in sample.items:
-            if n.item_code in item_details:
-                rate_total += n.qty * item_details[n.item_code].rate
+        for row in sample_items[s.sample]:
+            if row['item_code'] in item_details:
+                rate_total += row['qty'] * item_details[row['item_code']].rate
 
-            if n.item_code not in used_items:
-                used_items[n.item_code] = n.qty
+            if row['item_code'] not in used_items:
+                used_items[row['item_code']] = row['qty']
             else:
-                used_items[n.item_code] = used_items[n.item_code] + n.qty
+                used_items[row['item_code']] = used_items[row['item_code']] + row['qty']
 
         position["number"] = number
-        position["item"] = "{0}-{1}".format(sales_invoice.web_order_id, sample.web_id)
-        position["description"] = sample.sample_name
+        position["item"] = "{0}-{1}".format(sales_invoice.web_order_id, sample['web_id'])
+        position["description"] = sample['sample_name']
         position["quantity"] = 1
         position["uom"] = "Pcs"
         position["rate"] = rate_total
@@ -1159,8 +1225,7 @@ def create_dict_of_invoice_info_for_cxml(sales_invoice, mode):
 
     settings = frappe.get_doc("Microsynth Settings", "Microsynth Settings")
 
-    if sales_invoice.is_punchout:
-        punchout_shop = frappe.get_doc("Punchout Shop", sales_invoice.punchout_shop)
+    punchout_shop = frappe.get_doc("Punchout Shop", sales_invoice.punchout_shop) if sales_invoice.is_punchout else None
 
     # define billing address
     if sales_invoice.is_punchout and punchout_shop.has_static_billing_address:
@@ -1492,7 +1557,7 @@ def create_si_content_from_so(so_id, debug=False):
         print(f"[create_si_from_so] Found {len(dns)} matching DNs for PO={so_id}")
     if len(dns) != 1:
         msg = f"There are {len(dns)} submitted Delivery Notes with PO {so_id}, but expected exactly one."
-        frappe.log_error(msg, "invoicing.transmit_sales_invoice")
+        frappe.log_error(message=msg, title="invoicing.transmit_sales_invoice")
         if debug: print(f"[create_si_from_so] ERROR: {msg}")
         return None
     dn_doc = frappe.get_doc("Delivery Note", dns[0]['name'])
@@ -1510,25 +1575,26 @@ def create_si_content_from_so(so_id, debug=False):
             print("[create_si_from_so] Mismatch in row counts → adjusting SI to match DN")
         end_customer_si = adjust_si_to_dn(dn_doc, end_customer_si, debug=debug)
         if discount_amount > 0:
-            frappe.log_error(f"Sales Order {so_id} has a discount amount of {discount_amount} and Oligos/Samples/Items counts do NOT match between SO and DN. "
+            frappe.log_error(message=f"Sales Order {so_id} has a discount amount of {discount_amount} and Oligos/Samples/Items counts do NOT match between SO and DN. "
                             f"This case is not implemented in create_si_content_from_so and might lead to an incorrect Sales Invoice total. "
-                            f"Please check the created Sales Invoice carefully.", "invoicing.create_si_content_from_so")
+                        f"Please check the created Sales Invoice carefully.", title="invoicing.create_si_content_from_so")
     elif discount_amount > 0:
-        end_customer_si.discount_amount = (end_customer_si.discount_amount or 0) + discount_amount
+        end_customer_si.additional_discount_percentage = 0
+        end_customer_si.discount_amount = discount_amount
         end_customer_si.base_discount_amount = (
             end_customer_si.discount_amount * (end_customer_si.conversion_rate or 1)
         )
         end_customer_si.calculate_taxes_and_totals()  # necessary?
-        # frappe.log_error(f"Sales Order {so_id} has a discount amount of {discount_amount} and Oligos/Samples/Items counts match between SO and DN. "
+        # frappe.log_error(message=f"Sales Order {so_id} has a discount amount of {discount_amount} and Oligos/Samples/Items counts match between SO and DN. "
         #                  f"The discount amount is added to the Sales Invoice {end_customer_si.name}. Please check the created Sales Invoice carefully.",
-        #                  "invoicing.create_si_from_so")
+        #                  title="invoicing.create_si_from_so")
     if debug:
         print(f"[create_si_from_so] SI total={end_customer_si.total}, DN total={dn_doc.total}")
     # safety check
     if flt(end_customer_si.total, 2) > flt(dn_doc.total, 2):
         frappe.log_error(
-            f"Total (before discount) of Sales Invoice {end_customer_si.name} ({end_customer_si.total}) is greater than total (before discount) of Delivery Note {dn_doc.name} ({dn_doc.total}).",
-            "invoicing.transmit_sales_invoice"
+            message=f"Total (before discount) of Sales Invoice {end_customer_si.name} ({end_customer_si.total}) is greater than total (before discount) of Delivery Note {dn_doc.name} ({dn_doc.total}).",
+            title="invoicing.transmit_sales_invoice"
         )
         if debug:
             print("[create_si_from_so] ERROR: SI total exceeds DN total")
@@ -1560,6 +1626,14 @@ def merge_si_contents(source_si_content, target_si_content):
     else:
         target_si_doc = target_si_content
 
+    if source_si_doc.company != target_si_doc.company or source_si_doc.currency != target_si_doc.currency:
+        frappe.throw("Cannot merge Sales Invoices with different companies or currencies.")
+    if source_si_doc.discount_amount and target_si_doc.discount_amount and source_si_doc.apply_discount_on != target_si_doc.apply_discount_on:
+        frappe.throw("Cannot combine Additional Discounts on Net Total and Grand Total.")
+    if source_si_doc.discount_amount and not target_si_doc.discount_amount:
+        target_si_doc.apply_discount_on = source_si_doc.apply_discount_on
+    target_si_doc.additional_discount_percentage = 0
+
     # append Oligos
     if source_si_doc.get('oligos'):
         for oligo in source_si_doc.oligos:
@@ -1585,10 +1659,10 @@ def merge_si_contents(source_si_content, target_si_content):
             })
     # check discount_amount
     if source_si_doc.discount_amount > 0:
-        frappe.log_error(f"Source Sales Invoice has a discount amount of {source_si_doc.discount_amount}. "
+        frappe.log_error(message=f"Source Sales Invoice has a discount amount of {source_si_doc.discount_amount}. "
                          f"The discount amount is added to the target Sales Invoice. "
                          f"Please check the created Sales Invoice carefully."
-                         f"\n\n{source_si_doc.as_dict()}\n\n{target_si_doc.as_dict()}", "invoicing.merge_si_contents")
+                         f"\n\n{source_si_doc.as_dict()}\n\n{target_si_doc.as_dict()}", title="invoicing.merge_si_contents")
         target_si_doc.discount_amount = (target_si_doc.discount_amount or 0) + source_si_doc.discount_amount
         target_si_doc.base_discount_amount = (
             target_si_doc.discount_amount * (target_si_doc.conversion_rate or 1)
@@ -1617,7 +1691,7 @@ def create_si_from_sos_and_dns(sales_order_ids, customer, default_company, debug
         sales_invoice_content = create_si_content_from_so(sales_order_ids[0], debug=debug)
         if not sales_invoice_content:
             msg = f"Could not create sales invoice content from first Sales Order {sales_order_ids[0]}."
-            frappe.log_error(msg, "invoicing.create_si_from_sos_and_dns")
+            frappe.log_error(message=msg, title="invoicing.create_si_from_sos_and_dns")
             if debug: print(f"[create_si_from_sos_and_dns] ERROR: {msg}")
             return None
         if len(sales_order_ids) > 1:
@@ -1629,11 +1703,11 @@ def create_si_from_sos_and_dns(sales_order_ids, customer, default_company, debug
 
         for dn in dns:
             # append items from delivery notes
-            sales_invoice_content = make_sales_invoice(source_name=dn.delivery_note, target_doc=sales_invoice_content)
+            sales_invoice_content = append_delivery_note_to_invoice(dn.delivery_note, sales_invoice_content)
 
         if not sales_invoice_content:
             msg = f"Could not create sales invoice content from given Sales Orders {sales_order_ids} and Delivery Notes {[dn.delivery_note for dn in dns]}."
-            frappe.log_error(msg, "invoicing.create_si_from_sos_and_dns")
+            frappe.log_error(message=msg, title="invoicing.create_si_from_sos_and_dns")
             if debug: print(f"[create_si_from_sos_and_dns] ERROR: {msg}")
             return None
         # compile document
@@ -1645,7 +1719,7 @@ def create_si_from_sos_and_dns(sales_order_ids, customer, default_company, debug
             sales_invoice = sales_invoice_content
         if not sales_invoice:
             msg = f"Could not create sales invoice document from content {sales_invoice_content.as_dict()} for Sales Orders {sales_order_ids} and Delivery Notes {[dn.delivery_note for dn in dns]}."
-            frappe.log_error(msg, "invoicing.create_si_from_sos_and_dns")
+            frappe.log_error(message=msg, title="invoicing.create_si_from_sos_and_dns")
             if debug: print(f"[create_si_from_sos_and_dns] ERROR: {msg}")
             return None
         if not sales_invoice.invoice_to:
@@ -1666,7 +1740,7 @@ def create_si_from_sos_and_dns(sales_order_ids, customer, default_company, debug
         else:
             goodwill_days = 5
         # for payment reminders: set goodwill period
-        sales_invoice.exclude_from_payment_reminder_until = datetime.strptime(sales_invoice.due_date, "%Y-%m-%d") + timedelta(days=goodwill_days)
+        sales_invoice.exclude_from_payment_reminder_until = getdate(sales_invoice.due_date) + timedelta(days=goodwill_days)
         if debug:
             print("[create_si_from_sos_and_dns] Final SI rows and their cost centers:")
             for it in sales_invoice.items:
@@ -1678,7 +1752,7 @@ def create_si_from_sos_and_dns(sales_order_ids, customer, default_company, debug
     except Exception as e:
         msg = f"An error occurred while creating SI from SOs {sales_order_ids} and DNs {[dn.delivery_note for dn in dns]}: {str(e)}\n{traceback.format_exc()}"
         if debug: print(f"[create_si_from_sos_and_dns] ERROR: {msg}")
-        frappe.log_error(msg, "invoicing.create_si_from_sos_and_dns")
+        frappe.log_error(message=msg, title="invoicing.create_si_from_sos_and_dns")
         return None
 
 
@@ -1696,13 +1770,13 @@ def create_si_from_so(so_id, debug=False):
         if not end_customer_si:
             msg = f"Failed to create SI content from SO {so_id}."
             if debug: print(f"[create_si_from_so] ERROR: {msg}")
-            frappe.log_error(msg, "invoicing.create_si_from_so")
+            frappe.log_error(message=msg, title="invoicing.create_si_from_so")
             return None
 
         if not end_customer_si.items:
             msg = f"Cannot create Sales Invoice from Sales Order {so_id} because there are no items to invoice."
             if debug: print(f"[create_si_from_so] ERROR: {msg}")
-            frappe.log_error(msg, "invoicing.create_si_from_so")
+            frappe.log_error(message=msg, title="invoicing.create_si_from_so")
             return None
 
         if debug:
@@ -1716,7 +1790,7 @@ def create_si_from_so(so_id, debug=False):
         else:
             goodwill_days = 5
         # for payment reminders: set goodwill period
-        end_customer_si.exclude_from_payment_reminder_until = datetime.strptime(end_customer_si.due_date, "%Y-%m-%d") + timedelta(days=goodwill_days)
+        end_customer_si.exclude_from_payment_reminder_until = getdate(end_customer_si.due_date) + timedelta(days=goodwill_days)
 
         if debug:
             print("[create_si_from_so] Final SI rows and their cost centers:")
@@ -1730,7 +1804,7 @@ def create_si_from_so(so_id, debug=False):
     except Exception as e:
         msg = f"An error occurred while creating SI from SO {so_id}: {str(e)}\n{traceback.format_exc()}"
         if debug: print(f"[create_si_from_so] ERROR: {msg}")
-        frappe.log_error(msg, "invoicing.create_si_from_so")
+        frappe.log_error(message=msg, title="invoicing.create_si_from_so")
         return None
 
 
@@ -1745,6 +1819,57 @@ def create_invoices_from_orders(so_ids):
         create_si_from_so(so_id)
 
 
+class SalesInvoicePdfError(Exception):
+    pass
+
+
+def get_sales_invoice_email_attachments(sales_invoice):
+    invoice_file_name = f"{sales_invoice.name}.pdf"
+    try:
+        attachments = get_attachments("Sales Invoice", sales_invoice.name)
+    except Exception as err:
+        message = _(f"Unable to check attachments for Sales Invoice {sales_invoice.name}. Transmission was cancelled.")
+        frappe.log_error(message=f"{message}\n{err}", title="invoicing.transmit_sales_invoice")
+        raise SalesInvoicePdfError(message) from err
+
+    def get_valid_invoice_file(files):
+        for attachment in files:
+            if attachment.get("file_name") != invoice_file_name or not attachment.get("name"):
+                continue
+            try:
+                file_doc = frappe.get_doc("File", attachment["name"])
+                content = file_doc.get_content()
+                if isinstance(content, (bytes, bytearray)) and content.startswith(b"%PDF-"):
+                    return attachment
+            except Exception:
+                continue
+        return None
+
+    valid_invoice_file = get_valid_invoice_file(attachments)
+    if not valid_invoice_file:
+        try:
+            create_pdf_attachment(sales_invoice.name)
+            attachments = get_attachments("Sales Invoice", sales_invoice.name)
+            valid_invoice_file = get_valid_invoice_file(attachments)
+        except Exception as err:
+            message = _(f"Unable to generate a valid PDF for Sales Invoice {sales_invoice.name}. Transmission was cancelled.")
+            frappe.log_error(message=f"{message}\n{err}", title="invoicing.transmit_sales_invoice")
+            raise SalesInvoicePdfError(message) from err
+
+    if not valid_invoice_file:
+        message = _(f"Unable to find or generate the invoice PDF {invoice_file_name}. Transmission was cancelled.")
+        frappe.log_error(message=message, title="invoicing.transmit_sales_invoice")
+        raise SalesInvoicePdfError(message)
+
+    email_attachments = [{"fid": valid_invoice_file["name"]}]
+    for attachment in attachments:
+        if attachment.get("name") == valid_invoice_file["name"] or attachment.get("file_name") == invoice_file_name:
+            continue
+        if attachment.get("name"):
+            email_attachments.append({"fid": attachment["name"]})
+    return email_attachments
+
+
 @frappe.whitelist()
 def transmit_sales_invoice(sales_invoice_id):
     """
@@ -1757,36 +1882,36 @@ def transmit_sales_invoice(sales_invoice_id):
         sales_invoice = frappe.get_doc("Sales Invoice", sales_invoice_id)
 
         if not sales_invoice:
-            frappe.log_error(f"Sales Invoice '{sales_invoice_id}' not found", "invoicing.transmit_sales_invoice")
+            frappe.log_error(message=f"Sales Invoice '{sales_invoice_id}' not found", title="invoicing.transmit_sales_invoice")
             return
 
         customer = frappe.get_doc("Customer", sales_invoice.customer)
 
         if not customer:
-            frappe.log_error(f"Customer '{sales_invoice.customer}' not found", "invoicing.transmit_sales_invoice")
+            frappe.log_error(message=f"Customer '{sales_invoice.customer}' not found", title="invoicing.transmit_sales_invoice")
             return
 
         settings = frappe.get_doc("Microsynth Settings", "Microsynth Settings")
 
-        if sales_invoice.is_punchout:
+        punchout_billing_contact_id = None
+        if sales_invoice.is_punchout and frappe.get_value("Punchout Shop", sales_invoice.punchout_shop, "has_static_billing_address"):
             punchout_billing_contact_id = frappe.get_value("Punchout Shop", sales_invoice.punchout_shop, "billing_contact")
 
-        # TODO: Use punchout shop contact only, if the flag "has_static_billing_address" is activated
-        if sales_invoice.is_punchout and punchout_billing_contact_id:
+        if punchout_billing_contact_id:
             invoice_contact = frappe.get_doc("Contact", punchout_billing_contact_id)
         elif sales_invoice.invoice_to:
             invoice_contact = frappe.get_doc("Contact", sales_invoice.invoice_to)
         elif customer.invoice_to:
             invoice_contact = frappe.get_doc("Contact", customer.invoice_to)
         else:
-            frappe.log_error(f"Found no Invoice To Contact for Sales Invoice '{sales_invoice_id}'.", "invoicing.transmit_sales_invoice")
+            frappe.log_error(message=f"Found no Invoice To Contact for Sales Invoice '{sales_invoice_id}'.", title="invoicing.transmit_sales_invoice")
             return
 
         # The invoice was already sent. Do not send again.
         if sales_invoice.invoice_sent_on:
             msg = f"Sales Invoice '{sales_invoice_id}' has Invoice sent on '{sales_invoice.invoice_sent_on}'. Going to not transmit it (again). Please check manually."
             print(msg)
-            frappe.log_error(msg, "invoicing.transmit_sales_invoice")
+            frappe.log_error(message=msg, title="invoicing.transmit_sales_invoice")
             return
 
         # Do not send any invoice if the items are free of charge
@@ -1852,7 +1977,7 @@ def transmit_sales_invoice(sales_invoice_id):
                 si_url_string = f"<a href={get_url_to_form('Sales Invoice', sales_invoice.name)}>{sales_invoice.name}</a>"
                 rendered_content = frappe.render_template(email_template.response, {'sales_invoice_id': si_url_string, 'contact_id': invoice_contact.name})
                 send_email_from_template(email_template, rendered_content, rendered_subject)
-                #frappe.log_error(rendered_subject, "Sending invoice email failed")
+                #frappe.log_error(message=rendered_subject, title="Sending invoice email failed")
                 return
 
             if sales_invoice.company == "Microsynth AG":
@@ -1866,12 +1991,7 @@ def transmit_sales_invoice(sales_invoice_id):
                 raw_footer = frappe.get_value("Letter Head", sales_invoice.company, "footer")
             footer = remove_link_tags(raw_footer)
 
-            create_pdf_attachment(sales_invoice.name)
-
-            attachments = get_attachments("Sales Invoice", sales_invoice.name)
-            fid = None
-            for a in attachments:
-                fid = a['name']
+            attachments = get_sales_invoice_email_attachments(sales_invoice)
             frappe.db.commit()
 
             # TODO: If there is the credit item on the sales invoice, remove " for the services provided" from the message.
@@ -1903,17 +2023,15 @@ Should you have any further questions or uncertainties, please do not hesitate t
 Kind regards<br>\
 Your administration team<br><br>{footer}"
 
-            make(
+            frappe.sendmail(
                 recipients = recipient,
                 sender = "info@microsynth.ch",
-                sender_full_name = "Microsynth",
                 cc = "info@microsynth.ch",
                 subject = subject,
-                content = message,
-                doctype = "Sales Invoice",
-                name = sales_invoice.name,
-                attachments = [{'fid': fid}],
-                send_email = True
+                message = message,
+                reference_doctype = "Sales Invoice",
+                reference_name = sales_invoice.name,
+                attachments = attachments
             )
 
         elif mode == "Post":
@@ -1922,14 +2040,14 @@ Your administration team<br><br>{footer}"
             attachments = get_attachments("Sales Invoice", sales_invoice.name)
             if not attachments or len(attachments) == 0:
                 msg = f"No attachment found for Sales Invoice '{sales_invoice.name}'. Cannot print invoice."
-                frappe.log_error(msg, "invoicing.transmit_sales_invoice")
+                frappe.log_error(message=msg, title="invoicing.transmit_sales_invoice")
                 frappe.throw(msg)
             fid = None
             for a in attachments:
                 fid = a['name']
             if not fid:
                 msg = f"No attachment found for Sales Invoice '{sales_invoice.name}'. Cannot print invoice."
-                frappe.log_error(msg, "invoicing.transmit_sales_invoice")
+                frappe.log_error(message=msg, title="invoicing.transmit_sales_invoice")
                 frappe.throw(msg)
             frappe.db.commit()
 
@@ -1937,14 +2055,14 @@ Your administration team<br><br>{footer}"
             path = get_physical_path(fid)
             if not path:
                 msg = f"Could not get physical path for attachment with file ID '{fid}' of Sales Invoice '{sales_invoice.name}'. Cannot print invoice."
-                frappe.log_error(msg, "invoicing.transmit_sales_invoice")
+                frappe.log_error(message=msg, title="invoicing.transmit_sales_invoice")
                 frappe.throw(msg)
             PRINTER = frappe.get_value("Microsynth Settings", "Microsynth Settings", "invoice_printer")
             command = ["lp", path, "-d" ] + PRINTER.split(" ")
             try:
                 subprocess.run(command)
             except subprocess.CalledProcessError as e:
-                frappe.log_error(f"Printing {sales_invoice_id} failed: {str(e)}", "invoicing.transmit_sales_invoice")
+                frappe.log_error(message=f"Printing {sales_invoice_id} failed: {str(e)}", title="invoicing.transmit_sales_invoice")
 
         elif mode == "ARIBA":
             cxml_data = create_dict_of_invoice_info_for_cxml(sales_invoice, mode)
@@ -2040,7 +2158,7 @@ Your administration team<br><br>{footer}"
             if purchase_invoice:
                 create_intercompany_booking(purchase_invoice)
             else:
-                frappe.log_error(f"Failed to create Purchase Invoice from Sales Invoice {sales_invoice.name} for intercompany transfer. No intercompany booking created on the purchase invoice side.", "invoicing.transmit_sales_invoice")
+                frappe.log_error(message=f"Failed to create Purchase Invoice from Sales Invoice {sales_invoice.name} for intercompany transfer. No intercompany booking created on the purchase invoice side.", title="invoicing.transmit_sales_invoice")
 
             # create and transmit SI-LYO
             # find DN-BAL (po_no of DN-BAL should be ID of SO-LYO)
@@ -2065,13 +2183,13 @@ Your administration team<br><br>{footer}"
                 dn = delivery_notes.get(dn_id)
                 po_no = ((dn.get("po_no") if dn else "") or "").strip()
                 if not po_no:
-                    frappe.log_error(f"Sales Invoice {sales_invoice_id}: Intercompany Delivery Note {dn_id} has no PO.", "invoicing.transmit_sales_invoice")
+                    frappe.log_error(message=f"Sales Invoice {sales_invoice_id}: Intercompany Delivery Note {dn_id} has no PO.", title="invoicing.transmit_sales_invoice")
                     continue
                 if not po_no.startswith("SO-"):
-                    frappe.log_error(f"Sales Invoice {sales_invoice_id}: PO '{po_no}' of intercompany Delivery Note {dn_id} seems to not be a Sales Order ID.", "invoicing.transmit_sales_invoice")
+                    frappe.log_error(message=f"Sales Invoice {sales_invoice_id}: PO '{po_no}' of intercompany Delivery Note {dn_id} seems to not be a Sales Order ID.", title="invoicing.transmit_sales_invoice")
                     continue
                 if not frappe.db.exists("Sales Order", po_no):
-                    frappe.log_error(f"Sales Invoice {sales_invoice_id}: Intercompany Delivery Note {dn_id} has PO '{po_no}', but there is no Sales Order '{po_no}'.", "invoicing.transmit_sales_invoice")
+                    frappe.log_error(message=f"Sales Invoice {sales_invoice_id}: Intercompany Delivery Note {dn_id} has PO '{po_no}', but there is no Sales Order '{po_no}'.", title="invoicing.transmit_sales_invoice")
                     continue
                 po_nos.add(po_no)
 
@@ -2149,7 +2267,7 @@ Your administration team<br><br>{footer}"
                     rendered_content = frappe.render_template(email_template.response, {'sales_invoice_id': sales_invoice.name, 'sales_order_id': so_id})
                     send_email_from_template(email_template, rendered_content, rendered_subject)
                     msg = f"Intercompany Sales Invoice {sales_invoice.name}: Sales Order {so_id} has status {so_data['status']}, docstatus {so_data['docstatus']} and hold_invoice = {so_data['hold_invoice']}. Unable to create a Sales Invoice.\n\nSend an email to {email_template.recipients}."
-                    #frappe.log_error(msg, "invoicing.transmit_sales_invoice")
+                    #frappe.log_error(message=msg, title="invoicing.transmit_sales_invoice")
                     continue
 
                 # Check if the SO-LYO has already been invoiced with an SI-LYO. If yes, skip creation of another SI-LYO for this SO-LYO and log an error.
@@ -2157,7 +2275,7 @@ Your administration team<br><br>{footer}"
                 if so_per_billed > 0:
                     skipped_so_ids.add(so_id)
                     msg = f"Intercompany Sales Invoice {sales_invoice.name}: Sales Order {so_id} has already been (partially) billed ({so_per_billed}%). Not going to create another Sales Invoice for this Sales Order. Please check manually."
-                    frappe.log_error(msg, "invoicing.transmit_sales_invoice")
+                    frappe.log_error(message=msg, title="invoicing.transmit_sales_invoice")
                     continue
 
                 # Check if end customer of SO-LYO has collective billing.
@@ -2211,13 +2329,15 @@ Your administration team<br><br>{footer}"
         frappe.db.set_value("Sales Invoice", sales_invoice.name, "invoicing_method", mode, update_modified = False)
         frappe.db.commit()
 
+    except SalesInvoicePdfError as err:
+        frappe.throw(str(err))
     except Exception as err:
         email_template = frappe.get_doc("Email Template", "Unable to transmit Sales Invoice")
         rendered_subject = frappe.render_template(email_template.subject, {'sales_invoice_id': sales_invoice_id})
         rendered_content = frappe.render_template(email_template.response, {'sales_invoice_id': sales_invoice_id, 'err': err})
         send_email_from_template(email_template, rendered_content, rendered_subject)
-        #frappe.log_error(f"Cannot transmit sales invoice {sales_invoice_id}:\n{err}\n{traceback.format_exc()}\n\n{rendered_content}",
-        #                 "invoicing.transmit_sales_invoice")
+        frappe.log_error(message=f"Cannot transmit sales invoice {sales_invoice_id}:\n{err}\n{traceback.format_exc()}\n\n{rendered_content}",
+                         title="invoicing.transmit_sales_invoice")
     return
 
 
@@ -2397,7 +2517,7 @@ def transmit_carlo_erba_invoices(sales_invoices):
         if len(orders) == 1:
             order_name = orders[0]
         else:
-            frappe.log_error("Cannot transmit invoice {0}: \nNone or multiple orders: {1}".format(invoice_name, orders), "invoicing.transmit_carlo_erba_invoices")
+            frappe.log_error(message="Cannot transmit invoice {0}: \nNone or multiple orders: {1}".format(invoice_name, orders), title="invoicing.transmit_carlo_erba_invoices")
             continue
 
         # Header
@@ -2584,7 +2704,7 @@ def report_sales_invoice_drafts():
     if len(sales_invoice_drafts):
         si_draft_details = ""
         for si in sales_invoice_drafts:
-            url = f"https://erp.microsynth.local/desk#Form/Sales%20Invoice/{si['name']}"
+            url = f"https://erp.microsynth.local/app/sales-invoice/{si['name']}"
             si_draft_details += f"<br><a href={url}>{si['name']}</a>: {si['title']}, created by {si['owner']}"
 
         email_template = frappe.get_doc("Email Template", "Sales Invoice Drafts to be submitted")
@@ -2608,7 +2728,7 @@ def create_intercompany_booking(invoice):
 
     """
     if not invoice or invoice.doctype not in ["Sales Invoice", "Purchase Invoice"]:
-        frappe.log_error(f"Invalid argument: create_intercompany_booking called with invalid or missing invoice ({invoice}).", "invoicing.create_intercompany_booking")
+        frappe.log_error(message=f"Invalid argument: create_intercompany_booking called with invalid or missing invoice ({invoice}).", title="invoicing.create_intercompany_booking")
         return
     jv = frappe.get_doc({
         'doctype': "Journal Entry",
@@ -2622,11 +2742,11 @@ def create_intercompany_booking(invoice):
     if invoice.doctype == "Sales Invoice":
         intercompany_account = get_intermediate_account(invoice.company, "Customer", invoice.customer)
         if not intercompany_account:
-            frappe.log_error(f"Unable to find intercompany account for {invoice.company} to {invoice.customer} for {invoice.name}.", "invoicing.create_intercompany_booking")
+            frappe.log_error(message=f"Unable to find intercompany account for {invoice.company} to {invoice.customer} for {invoice.name}.", title="invoicing.create_intercompany_booking")
             return
         if frappe.get_value("Account", intercompany_account, "account_currency") != \
             frappe.get_value("Account", invoice.debit_to, "account_currency"):
-            frappe.log_error(f"Debtor and intercompany account currency does not match for {invoice.name}.", "invoicing.create_intercompany_booking")
+            frappe.log_error(message=f"Debtor and intercompany account currency does not match for {invoice.name}.", title="invoicing.create_intercompany_booking")
             return
 
         jv.append("accounts", {
@@ -2649,11 +2769,11 @@ def create_intercompany_booking(invoice):
     elif invoice.doctype == "Purchase Invoice":
         intercompany_account = get_intermediate_account(invoice.company, "Supplier", invoice.supplier)
         if not intercompany_account:
-            frappe.log_error(f"Unable to find intercompany account for {invoice.company} to {invoice.supplier} for {invoice.name}.", "invoicing.create_intercompany_booking")
+            frappe.log_error(message=f"Unable to find intercompany account for {invoice.company} to {invoice.supplier} for {invoice.name}.", title="invoicing.create_intercompany_booking")
             return
         if frappe.get_value("Account", intercompany_account, "account_currency") != \
             frappe.get_value("Account", invoice.credit_to, "account_currency"):
-            frappe.log_error(f"Creditor and intercompany account currency does not match for {invoice.name}.", "invoicing.create_intercompany_booking")
+            frappe.log_error(message=f"Creditor and intercompany account currency does not match for {invoice.name}.", title="invoicing.create_intercompany_booking")
             return
 
         jv.append("accounts", {
@@ -2674,7 +2794,7 @@ def create_intercompany_booking(invoice):
         })
 
     else:
-        frappe.log_error(f"Invalid argument: intercompany booking for doctype {invoice.doctype} ({invoice.name}).", "invoicing.create_intercompany_booking")
+        frappe.log_error(message=f"Invalid argument: intercompany booking for doctype {invoice.doctype} ({invoice.name}).", title="invoicing.create_intercompany_booking")
         return
     jv.insert(ignore_permissions=True)
     jv.submit()
@@ -2684,7 +2804,7 @@ def create_intercompany_booking(invoice):
 
 @frappe.whitelist()
 def download_invoice_pdf(si):
-    frappe.log_error(f"Downloading PDF for Sales Invoice {si} - this function should be deprecated", "invoicing.download_invoice_pdf")
+    frappe.log_error(message=f"Downloading PDF for Sales Invoice {si} - this function should be deprecated", title="invoicing.download_invoice_pdf")
     si_doc = frappe.get_doc("Sales Invoice", si)
     css = frappe.get_value('Print Format', 'Sales Invoice', 'css')
     raw_html = frappe.get_value('Print Format', 'Sales Invoice', 'html')
@@ -2905,7 +3025,7 @@ def create_cn_and_invoice_draft(sales_invoice_id):
         except frappe.DuplicateEntryError as e:
             # TODO: Avoid the Credit Note beeing already inserted before creating the draft invoice.
             msg = f"Please cancel Credit Note {credit_note_id}: Duplicate entry error while creating draft invoice for Sales Invoice {sales_invoice_id}: {str(e)}"
-            frappe.log_error(msg, "create_cn_and_invoice_draft")
+            frappe.log_error(message=msg, title="create_cn_and_invoice_draft")
             frappe.throw(msg)
         invoice_draft_doc = frappe.get_doc("Sales Invoice", invoice_draft_id)
 
@@ -2986,7 +3106,7 @@ def reopen_closed_sales_orders_for_invoice_save(sales_order_ids):
                 sales_order_doc.update_status("To Bill")
                 reopened_sales_orders.append(sales_order_id)
         except Exception:
-            frappe.log_error(frappe.get_traceback(), "Error reopening Sales Order")
+            frappe.log_error(message=frappe.get_traceback(), title="Error reopening Sales Order")
             continue
     return {"reopened_sales_orders": reopened_sales_orders}
 
@@ -3011,7 +3131,7 @@ def close_reopened_sales_orders_for_invoice_save(sales_order_ids):
                 sales_order_doc.update_status("Closed")
                 closed_sales_orders.append(sales_order_id)
         except Exception:
-            frappe.log_error(frappe.get_traceback(), "Error closing Sales Order")
+            frappe.log_error(message=frappe.get_traceback(), title="Error closing Sales Order")
             continue
     return {"closed_sales_orders": closed_sales_orders}
 
@@ -3092,7 +3212,7 @@ def change_customer_company(sales_invoice_name, new_customer, new_company):
     doc.save()
 
     if doc.contact_person and doc.contact_person != original_contact_person:
-        frappe.log_error(f"Contact Person {original_contact_person} was overwritten to {doc.contact_person} when changing customer/company for Sales Invoice {sales_invoice_name}. Restoring original contact person.", "invoicing.change_customer_company")
+        frappe.log_error(message=f"Contact Person {original_contact_person} was overwritten to {doc.contact_person} when changing customer/company for Sales Invoice {sales_invoice_name}. Restoring original contact person.", title="invoicing.change_customer_company")
         doc.contact_person = original_contact_person
         doc.save()
 

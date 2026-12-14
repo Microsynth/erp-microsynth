@@ -1,0 +1,75 @@
+{#- ================================================================
+    MIC Passar Export - MicPassarExportMessage
+    Input: Frappe/ERPNext "Customs Declaration"
+    ================================================================ -#}
+
+{%- macro dt(v) -%}{{ (v|str)[:19] | replace(' ','T') ~ 'Z' }}{%- endmacro -%}
+{%- set country_codelist = get_country_codelist() -%}
+
+<?xml version="1.0" encoding="UTF-8"?>
+<MicPassarExportMessage xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                        xmlns="http://www.mic-cust.com/MicPassarExportMessage/v1"
+                        xsi:schemaLocation="http://www.mic-cust.com/MicPassarExportMessage/v1 MicPassarExportMessage.xsd">
+  <Header>
+    <company>{{ doc.company | default('CH', true) }}</company>
+    <plant>{{ plant | default('91', true) }}</plant>
+    <sender>MIC</sender>
+    <dateTime>{{ dt(doc.creation) }}</dateTime>
+    <language>de</language>
+    <processingCode>INS</processingCode>
+  </Header>
+  {%- for dn in (doc.austria_dns + doc.eu_dns) %}
+  {%- set item_num = 1 %}
+  <GoodsDeclaration>
+    {# <!-- Pflichtfelder --> #}
+    <oppositeText>{{ doc.name }}</oppositeText>
+    <goodsProvision>20</goodsProvision>
+    <inputControl>{{ doc.input_control | default('2', true) }}</inputControl>
+
+    {# <!-- Bestimmungsland --> #}
+    <countryOfDestination>{{ country_codelist[dn.country] }}</countryOfDestination>
+
+    {# <!-- Flags (Defaults gem. Doku: 0) --> #}
+    <containerIndicator>false</containerIndicator>
+    <partialDelivery>false</partialDelivery>
+    <preference>false</preference>
+
+    {# <!-- ═══ Consignee (aus DN-Kunde) ═══ --> #}
+    <Consignee>
+      <Address>
+        <addressNumber>{{ dn.shipping_address | e }}</addressNumber>
+        <identificationNumber>{{ dn.tax_id }}</identificationNumber>
+        <name>{{ dn.customer_name | e}}</name>
+        <country>{{ country_codelist[dn.country] }}</country>
+        <privatePerson>false</privatePerson>
+      </Address>
+    </Consignee>
+
+    {# <!-- ═══ Exporter (eigene Firma) ═══ --> #}
+    <Exporter>
+      <Address>
+        <name>{{ doc.company }}</name>
+        <country>CH</country>
+        <privatePerson>false</privatePerson>
+      </Address>
+    </Exporter>
+
+    {# <!-- ═══ GoodsItem (1× je DN, hier: die DN selbst) ═══ --> #}
+    <GoodsItem>
+      <goodsItemNumber>{{ item_num }}</goodsItemNumber>
+      <referenceNumberUCR>{{ dn.delivery_note }}</referenceNumberUCR>
+      <descriptionOfGoods>{{ dn.customer_name | e}}</descriptionOfGoods>
+      <borderValue>{{ dn.eur_grand_total }}</borderValue>
+      <invoiceCurrency>{{ dn.currency }}</invoiceCurrency>
+      <repair>false</repair>
+      <restrictionObligation>false</restrictionObligation>
+      <ownPropulsion>false</ownPropulsion>
+      <nonTradingGoods>false</nonTradingGoods>
+      <goodsReturned>false</goodsReturned>
+    </GoodsItem>
+
+  </GoodsDeclaration>
+  {%- endfor %}
+
+</MicPassarExportMessage>
+

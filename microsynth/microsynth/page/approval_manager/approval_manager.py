@@ -37,7 +37,7 @@ def get_approvals(user):
         LEFT JOIN `tabPurchase Invoice Item` ON `tabPurchase Invoice Item`.`parent` = `tabPurchase Invoice`.`name`
         LEFT JOIN `tabSupplier` ON `tabSupplier`.`name` = `tabPurchase Invoice`.`supplier`
         WHERE `tabPurchase Invoice`.`docstatus` = 0
-            AND `tabToDo`.`owner` = "{user}"
+            AND `tabToDo`.`allocated_to` = "{user}"
             AND `tabToDo`.`reference_type` = "Purchase Invoice"
             AND `tabToDo`.`status` = "Open"
         GROUP BY `tabPurchase Invoice`.`name`
@@ -95,8 +95,8 @@ def reassign(pinv, user, reason, new_assignee):
     add({
             'doctype': "Purchase Invoice",
             'name': pinv,
-            'assign_to': new_assignee,
-            'description': f'You are assigned to Purchase Invoice {pinv} by {user}.\n{reason_string}\nPlease check it in the <a href="https://erp.microsynth.local/desk#approval-manager">Approval Manager</a>.',
+            'assign_to': [new_assignee],
+            'description': f'You are assigned to Purchase Invoice {pinv} by {user}.\n{reason_string}\nPlease check it in the <a href="https://erp.microsynth.local/app/approval-manager">Approval Manager</a>.',
             'notify': True
         })
 

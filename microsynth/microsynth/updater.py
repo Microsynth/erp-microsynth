@@ -23,7 +23,7 @@ def disable_notifications():
         fields=['name', 'enabled']
     )
     for notification in notifications:
-        if notification['name'] not in ['Retention Bonus', 'Notification for new fiscal year', 'Training Scheduled', 'Training Feedback', 'Material Request Receipt Notification']:
+        if notification['name'] not in ['Retention Bonus', 'Notification for new fiscal year', 'Training Scheduled', 'Training Feedback', 'Material Request Receipt Notification', 'Exit Interview Scheduled']:
             print(f"    processing notification '{notification['name']}' ...")
             doc = frappe.get_doc("Notification", notification['name'])
             doc.enabled = 0
@@ -45,6 +45,24 @@ def disable_email_accounts():
     frappe.db.commit()
 
 
+def disable_ebics_connections():
+    """
+    Disable all EBICS connections by setting enable_sync = 0
+    run
+    bench execute microsynth.microsynth.updater.disable_ebics_connections
+    """
+
+    print("Disabling EBICS connections...")
+    ebics_connections = frappe.get_all("ebics Connection",
+        fields=['name', 'enable_sync']
+    )
+    for connection in ebics_connections:
+        doc = frappe.get_doc("ebics Connection", connection['name'])
+        doc.enable_sync = 0
+        doc.save()
+    frappe.db.commit()
+
+
 def disable_hot_config_in_dev():
     """
     run
@@ -58,9 +76,9 @@ def disable_hot_config_in_dev():
     if "erp.microsynth.local" not in (frappe.conf.host_name or ""):
         print("This is a test/develop system: disabling productive values")
 
-        disable_email_accounts()
-
         disable_notifications()
+        disable_email_accounts()
+        disable_ebics_connections()
 
         print("Deactivating hot export path...")
         config = frappe.get_doc("Microsynth Settings", "Microsynth Settings")
@@ -78,6 +96,7 @@ def disable_hot_config_in_dev():
 
         seq_config = frappe.get_doc("Sequencing Settings", "Sequencing Settings")
         seq_config.label_export_path = (seq_config.label_export_path or "").replace("/erp_share/", "/erp_share_test/")
+        seq_config.shipped_labels_export_path = (seq_config.shipped_labels_export_path or "").replace("/erp_share/", "/erp_share_test/")
         seq_config.save()
 
         print("Set test webshop...")
@@ -94,7 +113,10 @@ def disable_hot_config_in_dev():
         print("Set Flushbox settings...")
         flushbox_settings = frappe.get_doc("Flushbox Settings", "Flushbox Settings")
         flushbox_settings.pdf_path = (flushbox_settings.pdf_path or "").replace("/erp_share/", "/erp_share_test/")
-        flushbox_settings.save()
+        try:
+            flushbox_settings.save()
+        except Exception as err:
+            print(err)
 
         print("Set Batch Invoice Processing Settings ...")
         batch_invoice_processing_settings = frappe.get_doc("Batch Invoice Processing Settings", "Batch Invoice Processing Settings")

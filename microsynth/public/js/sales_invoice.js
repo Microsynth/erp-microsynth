@@ -1,18 +1,4 @@
 /* Custom script extension for Sales Invoice */
-
-// extend/create dashboard
-cur_frm.dashboard.add_transactions([
-    {
-        'label': __("Reference"),
-        'items': ["Payment Reminder"]
-    } // ,
-    // {
-    //     'label': __("Reference"),
-    //     'items': ["Accounting Note"]
-    // }
-]);
-
-
 frappe.ui.form.on('Sales Invoice', {
     refresh(frm) {
         locals.prevdoc_checked = false;
@@ -178,6 +164,7 @@ frappe.ui.form.on('Sales Invoice', {
         if (frm.doc.__islocal) {
             setTimeout(function () {
                 check_prevdoc_rates(cur_frm);
+                set_naming_series(frm);             // delayed after refresh set naming series to compensate for missing company change trigger when Sales Invoice form was open before
             }, time_out);
         }
         // Clear Customer Credits on this invoice if it has just been duplicated from another invoice
@@ -327,6 +314,10 @@ frappe.ui.form.on('Sales Invoice', {
         if (frm.doc.product_type === "NGS") {
             frappe.throw(__("Product Type NGS is deprecated. Please use Genetic Analysis instead."))
         }
+        // assure valid naming series
+        if (frm.doc.__islocal) {
+            set_naming_series(frm); 
+        }
     },
     before_submit: function(frm) {
         // Prevent default submit until user accepts or rejects changes
@@ -408,7 +399,7 @@ frappe.ui.form.on('Sales Invoice', {
                                 </table>
                                 If you choose <strong>No</strong>, the Sales Invoice will be submitted with the current Accounts <strong>at your own risk</strong>.`;
 
-                            frappe.confirm(
+                            const confirm_dialog = frappe.confirm(
                                 message,
                                 () => {
                                     // User accepts: update accounts
@@ -430,13 +421,7 @@ frappe.ui.form.on('Sales Invoice', {
                                 }
                             );
 
-                            // Force wider confirm dialog
-                            setTimeout(() => {
-                                const modals = document.getElementsByClassName('modal-dialog');
-                                if (modals.length > 0) {
-                                    modals[modals.length - 1].style.width = '800px';
-                                }
-                            }, 200);
+                            $(confirm_dialog.wrapper).addClass('modal-lg');
                         }
                     });
                 }
@@ -1075,7 +1060,7 @@ function open_change_credit_accounts_dialog(frm) {
                             if (!r.exc && r.message) {
                                 frappe.show_alert({
                                     message: __("New Sales Invoice created: {0}", [
-                                        `<a href="/desk#Form/Sales Invoice/${r.message}" target="_blank">${r.message}</a>`
+                                        `<a href="/app/sales-invoice/${r.message}" target="_blank">${r.message}</a>`
                                     ]),
                                     indicator: "green"
                                 });
@@ -1144,21 +1129,38 @@ function change_customer_company(frm) {
                 return;
             }
             dialog.hide();
-            frappe.dom.freeze(__('Updating...'));
 
-            frappe.call({
-                'method': 'microsynth.microsynth.invoicing.change_customer_company',
-                'args': {
-                    'sales_invoice_name': frm.doc.name,
-                    'new_customer': values.new_customer,
-                    'new_company': values.new_company
-                },
-                'callback': function () {
-                    frm.reload_doc();
-                }
-            }).always(function () {
-                frappe.dom.unfreeze();
-            });
+            const update_invoice = (sales_invoice_name) => {
+                frappe.call({
+                    'method': 'microsynth.microsynth.invoicing.change_customer_company',
+                    'args': {
+                        'sales_invoice_name': sales_invoice_name,
+                        'new_customer': values.new_customer,
+                        'new_company': values.new_company
+                    },
+                    'freeze': true,
+                    'freeze_message': __('Updating...'),
+                    'callback': function (r) {
+                        if (!r.exc) {
+                            frm.reload_doc();
+                        }
+                    }
+                });
+            };
+
+            if (frm.doc.__islocal) {
+                frm.save(null, function (r) {
+                    if (r.exc) return;
+                    const saved_invoice = r.docs && r.docs[0];
+                    if (!saved_invoice || !saved_invoice.name) {
+                        frappe.msgprint(__('Could not determine the saved Sales Invoice name.'));
+                        return;
+                    }
+                    update_invoice(saved_invoice.name);
+                });
+            } else {
+                update_invoice(frm.doc.name);
+            }
         },
         'secondary_action_label': __('No'),
         'secondary_action'() {

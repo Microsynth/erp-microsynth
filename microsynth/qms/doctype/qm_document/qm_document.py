@@ -11,6 +11,7 @@ from frappe.desk.form.load import get_attachments
 from frappe.desk.form.assign_to import add, clear
 from frappe.core.doctype.communication.email import make
 from microsynth.qms.doctype.qm_training_record.qm_training_record import create_training_record
+from microsynth.qms.queries import system_user_query
 
 
 document_types_with_review = ['SOP', 'FLOW', 'QMH']
@@ -130,7 +131,7 @@ class QMDocument(Document):
                 if len(valid_docs) == 1:
                     relating_docs.append(valid_docs[0]['name'])
                 elif len(valid_docs) > 1:
-                    frappe.log_error(f"There seem to be {len(valid_docs)} Valid versions of QM Document LIKE '{without_version}%'.", "qm_document.get_overview")
+                    frappe.log_error(message=f"There seem to be {len(valid_docs)} Valid versions of QM Document LIKE '{without_version}%'.", title="qm_document.get_overview")
                 else:
                     # no valid version -> take the highest version
                     all_versions = frappe.db.sql(f"""
@@ -143,7 +144,7 @@ class QMDocument(Document):
                     if len(all_versions) > 0:
                         relating_docs.append(all_versions[0]['name'])
                     else:
-                        #frappe.log_error(f"There seem to be no QM Documents LIKE '{without_version}%' with docstatus 1.", "qm_document.get_overview")
+                        #frappe.log_error(message=f"There seem to be no QM Documents LIKE '{without_version}%' with docstatus 1.", title="qm_document.get_overview")
                         continue
 
         trained = frappe.db.sql("""
@@ -355,7 +356,7 @@ def notify_new_creator(qm_document, new_creator):
     add({
         'doctype': "QM Document",
         'name': qm_document.name,
-        'assign_to': new_creator,
+        'assign_to': [new_creator],
         'description': f"You are assigned as the new creator of QM Document '{qm_document.name}'.",
         'notify': True
     })
@@ -374,6 +375,16 @@ def notify_q_releasable(qm_document):
         )
 
 
+def send_status_notification(**kwargs):
+    try:
+        make(**kwargs)
+    except Exception:
+        frappe.log_error(
+            message=frappe.get_traceback(),
+            title=f"QM Document notification failed: {kwargs.get('subject')}"
+        )
+
+
 def notify_pvs_about_valid_status(qm_document):
     if qm_document.company:
         companies = [qm_document.company]
@@ -386,10 +397,10 @@ def notify_pvs_about_valid_status(qm_document):
         for pv in all_pvs:
             pvs.add(pv['process_owner'])
     if len(pvs) == 0:
-        frappe.log_error(f"Found no PV for QM Document '{qm_document.name}' with QM Process '{qm_document.qm_process}' and Company '{qm_document.company}'.", "qm_document.notify_pvs_about_valid_status")
+        frappe.log_error(message=f"Found no PV for QM Document '{qm_document.name}' with QM Process '{qm_document.qm_process}' and Company '{qm_document.company}'.", title="qm_document.notify_pvs_about_valid_status")
 
     url_string = f"<a href={get_url_to_form('QM Document', qm_document.name)}>{qm_document.name}</a>"
-    make(
+    send_status_notification(
         recipients = ','.join(list(pvs)),
         sender = 'erp@microsynth.ch',
         sender_full_name = 'Microsynth ERP',
@@ -409,12 +420,12 @@ def invalidate_document(qm_document):
     # send a notification to the creator
     url_string = f"<a href={get_url_to_form('QM Document', qm_document.name)}>{qm_document.name}</a>"
     if qm_document.created_by:  # do not try to send an email to a non-existing creator (can only happen for imported QM Documents)
-        make(
+        send_status_notification(
             recipients = qm_document.created_by,
             sender = 'erp@microsynth.ch',
             sender_full_name = 'Microsynth ERP',
-            subject = f"Invalidated {qm_document.name}",
-            content = f"Your QM Document {url_string} ({qm_document.title}) has been set to Invalid.",
+            subject = f"INFO: Invalidated {qm_document.name}",
+            content = f"Your QM Document {url_string} ({qm_document.title}) has been set to Invalid.\n\nNo action is required on your part.",
             send_email = True
             )
     # force cancel all QM Training Record Drafts
@@ -459,7 +470,7 @@ def set_valid_document(qm_docname):
     for version in other_versions:
         if cint(version['version']) > cint(qm_doc.version):
             # should not happen anymore
-            frappe.log_error(f"Invalidated the later version {qm_doc.version} of the document {qm_doc.name}", "qm_document.set_valid_document")
+            frappe.log_error(message=f"Invalidated the later version {qm_doc.version} of the document {qm_doc.name}", title="qm_document.set_valid_document")
         qm_doc_other_version = frappe.get_doc("QM Document", version['name'])
         invalidate_document(qm_doc_other_version)
 
@@ -921,6 +932,19 @@ def fix_chapters(file_path):
 def get_overview_wrapper(doc_name):
     self = frappe.get_doc("QM Document", doc_name)
     return self.get_overview()
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def reviewer_query(doctype, txt, searchfield, start, page_len, filters):
+    qm_doc = frappe.get_doc("QM Document", filters.get("qm_document"))
+    qm_doc.check_permission("read")
+    if frappe.session.user != qm_doc.created_by and "QAU" not in frappe.get_roles():
+        frappe.throw("Only the creator or QAU may select a reviewer.", frappe.PermissionError)
+
+    return system_user_query(
+        doctype, txt, searchfield, start, page_len, {"exclude_user": qm_doc.created_by}
+    )
 
 
 @frappe.whitelist()

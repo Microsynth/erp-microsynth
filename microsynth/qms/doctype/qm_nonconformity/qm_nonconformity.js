@@ -17,7 +17,7 @@ frappe.ui.form.on('QM Nonconformity', {
 
         // remove option to attach files depending on status
         if (["Closed", "Cancelled"].includes(frm.doc.status) || !(frappe.session.user === frm.doc.created_by || frappe.user.has_role('QAU'))) {
-            var attach_btns = document.getElementsByClassName("add-attachment");
+            var attach_btns = document.getElementsByClassName("add-attachment-btn");
             for (var i = 0; i < attach_btns.length; i++) {
                 attach_btns[i].style.visibility = "hidden";
             }
@@ -504,23 +504,36 @@ frappe.ui.form.on('QM Nonconformity', {
                             },
                             'callback': function(response) {
                                 var allowed = false;
-                                if (frappe.user.has_role('QAU')
-                                    || (frappe.session.user === frm.doc.created_by && frm.doc.nc_type == "Track & Trend")) {  // Track & Trend should never reach the status "Completed"
-                                    allowed = true;
-                                } else if (frm.doc.nc_type == "Event" && frm.doc.regulatory_classification != 'GMP') {
-                                    frappe.call({
-                                        'method': 'microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.has_actions',
-                                        'args': {
-                                            'doc': frm.doc.name
-                                        },
-                                        'async': false,
-                                        'callback': function(response) {
-                                            if (!response.message.has_corrective_action) {
+                                frappe.call({
+                                    'method': 'microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.has_open_actions',
+                                    'args': {
+                                        'doc': frm.doc.name
+                                    },
+                                    'async': false,
+                                    'callback': function(response) {
+                                        if (!response.message) {
+                                            if (frm.doc.nc_type == "Deviation") {
+                                                allowed = can_close_deviation(frm);
+                                            } else if (frappe.user.has_role('QAU')
+                                                || (frappe.session.user === frm.doc.created_by && frm.doc.nc_type == "Track & Trend")) {  // Track & Trend should never reach the status "Completed"
                                                 allowed = true;
+                                            } else if (frm.doc.nc_type == "Event" && frm.doc.regulatory_classification != 'GMP') {
+                                                frappe.call({
+                                                    'method': 'microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.has_actions',
+                                                    'args': {
+                                                        'doc': frm.doc.name
+                                                    },
+                                                    'async': false,
+                                                    'callback': function(response) {
+                                                        if (!response.message.has_corrective_action) {
+                                                            allowed = true;
+                                                        }
+                                                    }
+                                                });
                                             }
                                         }
-                                    });
-                                }
+                                    }
+                                });
                                 if (allowed) {
                                     if (frm.doc.criticality_classification != "critical" || response.message || frm.doc.closure_comments) {
                                         // add close button
@@ -534,7 +547,15 @@ frappe.ui.form.on('QM Nonconformity', {
                                         frm.dashboard.add_comment( __("This is a critical Nonconformity. Please create a Change Request or explain in the Closure Comment why not."), 'red', true);
                                     }
                                 } else {
-                                    frm.dashboard.add_comment( __("This Nonconformity needs to be processed by QAU or its creator (non-GMP Event with no Corrective Actions)."), 'blue', true);
+                                    if (frm.doc.nc_type == "Deviation") {
+                                        if (frm.doc.criticality_classification == "critical") {
+                                            frm.dashboard.add_comment( __("This critical Deviation can only be closed by QAU when all linked QM Actions are Completed or Cancelled."), 'blue', true);
+                                        } else if (frm.doc.criticality_classification == "non-critical") {
+                                            frm.dashboard.add_comment( __("This non-critical Deviation can only be closed by QAU or its creator when all linked QM Actions are Completed or Cancelled."), 'blue', true);
+                                        }
+                                    } else {
+                                        frm.dashboard.add_comment( __("This Nonconformity needs to be processed by QAU or its creator (non-GMP Event with no Corrective Actions)."), 'blue', true);
+                                    }
                                     if (frappe.session.user === frm.doc.created_by && !frm.doc.in_approval) {
                                         cur_frm.page.set_primary_action(
                                             __("Handover to QAU"),
@@ -661,7 +682,8 @@ function change_creator() {
              'fieldtype': 'Link',
              'label': __('New Creator'),
              'reqd': 1,
-             'options': 'User'
+            'options': 'User',
+            'get_query': get_system_user_query()
             }
         ],
         function(values){
@@ -806,6 +828,29 @@ function close(frm) {
     }
 }
 
+function can_close_deviation(frm) {
+    if (frm.doc.nc_type !== "Deviation" || frm.doc.status !== "Completed") {
+        return false;
+    }
+    var result = false;
+    frappe.call({
+        'method': 'microsynth.qms.doctype.qm_nonconformity.qm_nonconformity.has_open_actions',
+        'args': {
+            'doc': frm.doc.name
+        },
+        'async': false,
+        'callback': function(response) {
+            var has_open_actions = !!response.message;
+            if (frm.doc.criticality_classification == "critical") {
+                result = frappe.user.has_role('QAU') && !has_open_actions;
+            } else if (frm.doc.criticality_classification == "non-critical") {
+                result = (frappe.user.has_role('QAU') || (frm.doc.regulatory_classification === "GMP" && frappe.session.user === frm.doc.created_by)) && !has_open_actions;
+            }
+        }
+    });
+    return result;
+}
+
 function calculate_risk_classification(occ_prob, impact, after_actions) {
     const values = new Map([
         ["small", 1],
@@ -831,7 +876,14 @@ function request_qm_action(action_type) {
     frappe.prompt([
         {'fieldname': 'title', 'fieldtype': 'Data', 'label': __('Title'), 'reqd': 1},
         {'fieldname': 'qm_process', 'fieldtype': 'Link', 'options': 'QM Process', 'default': cur_frm.doc.qm_process, 'label': __('Process'), 'reqd': 1},
-        {'fieldname': 'responsible_person', 'fieldtype': 'Link', 'label': __('Responsible Person'), 'options':'User', 'reqd': 1},
+        {
+            'fieldname': 'responsible_person',
+            'fieldtype': 'Link',
+            'label': __('Responsible Person'),
+            'options': 'User',
+            'reqd': 1,
+            'get_query': get_system_user_query()
+        },
         {'fieldname': 'due_date', 'fieldtype': 'Date', 'label': __('Due date'), 'reqd': 1},
         {'fieldname': 'description', 'fieldtype': 'Text', 'label': __('Description')}
     ],
@@ -851,7 +903,7 @@ function request_qm_action(action_type) {
             "callback": function(response) {
                 cur_frm.reload_doc();
                 frappe.show_alert( __(action_type + " created") +
-                            ": <a href='/desk#Form/QM Action/" +
+                            ": <a href='/app/qm-action/" +
                             response.message + "'>" + response.message +
                             "</a>"
                         );
@@ -867,7 +919,14 @@ function create_change(frm) {
     frappe.prompt([
         {'fieldname': 'title', 'fieldtype': 'Data', 'label': __('Title'), 'reqd': 1},
         {'fieldname': 'qm_process', 'fieldtype': 'Link', 'options': 'QM Process', 'default': cur_frm.doc.qm_process, 'label': __('Process'), 'reqd': 1},
-        {'fieldname': 'creator', 'fieldtype': 'Link', 'label': __('Responsible Person'), 'options':'User', 'reqd': 1},
+        {
+            'fieldname': 'creator',
+            'fieldtype': 'Link',
+            'label': __('Responsible Person'),
+            'options': 'User',
+            'reqd': 1,
+            'get_query': get_system_user_query()
+        },
         {'fieldname': 'company', 'fieldtype': 'Link', 'options': 'Company', 'default': cur_frm.doc.company, 'label': __('Company'), 'reqd': 1},
         {'fieldname': 'description', 'fieldtype': 'Text', 'label': __('Description Change')}
     ],
@@ -886,7 +945,7 @@ function create_change(frm) {
             "callback": function(response) {
                 cur_frm.reload_doc();
                 frappe.show_alert( __("QM Change created") +
-                            ": <a href='/desk#Form/QM Change/" +
+                            ": <a href='/app/qm-change/" +
                             response.message + "'>" + response.message +
                             "</a>"
                         );

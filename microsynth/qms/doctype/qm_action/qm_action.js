@@ -65,7 +65,7 @@ frappe.ui.form.on('QM Action', {
             cur_frm.add_custom_button(
                 __("Change Responsible Person"),
                 function() {
-                    change_responsible_person();
+                    change_responsible_person(frm);
                 }
             );
         }
@@ -86,13 +86,24 @@ frappe.ui.form.on('QM Action', {
 
         // Add a button for QAU in status Completed to set back to Work in Progress
         if (frm.doc.status == 'Completed' && frappe.user.has_role('QAU')) {
-            // add set back to work in progress button
-            cur_frm.page.set_primary_action(
-                __("Reopen"),
-                function() {
-                    set_status('Work in Progress');
-                }
-            );
+            const show_reopen_button = function() {
+                // add button to set back to Work in Progress
+                frm.page.set_primary_action(
+                    __("Reopen"),
+                    function() {
+                        set_status('Work in Progress');
+                    }
+                );
+            };
+            if (["QM Change", "QM Nonconformity"].includes(frm.doc.document_type)) {
+                frappe.db.get_value(frm.doc.document_type, frm.doc.document_name, ["status"], function(value) {
+                    if (value && value.status !== "Closed" && frm.doc.status === "Completed") {
+                        show_reopen_button();
+                    }
+                });
+            } else {
+                show_reopen_button();
+            }
         }
 
         if (frm.doc.status == 'Draft' && (frappe.session.user === frm.doc.responsible_person || frappe.user.has_role('QAU'))) {
@@ -170,29 +181,30 @@ frappe.ui.form.on('QM Action', {
 });
 
 
-function change_responsible_person() {
+function change_responsible_person(frm) {
+    const action = frm.doc.name;
     frappe.prompt(
         [
             {'fieldname': 'new_responsible_person',
              'fieldtype': 'Link',
              'label': __('New Responsible Person'),
              'reqd': 1,
-             'options': 'User'
+             'options': 'User',
+             'get_query': get_system_user_query()
             }
         ],
         function(values){
-            cur_frm.set_value("responsible_person", values.new_responsible_person);
-            cur_frm.save();
             frappe.call({
                 'method': 'microsynth.qms.doctype.qm_action.qm_action.change_responsible_person',
                 'args': {
                     'user': frappe.session.user,
-                    'action': cur_frm.doc.name,
+                    'action': action,
                     'responsible_person': values.new_responsible_person
                 },
-                'async': false,
                 'callback': function(response) {
-                    cur_frm.reload_doc();
+                    if (!response.exc) {
+                        frm.reload_doc();
+                    }
                 }
             });
         },

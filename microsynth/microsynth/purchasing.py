@@ -40,26 +40,26 @@ def create_pi_from_si(sales_invoice):
     # create matching purchase invoice
     pi_company = frappe.get_all("Intercompany Settings Company", filters={'customer': si.customer}, fields=['company'])
     if len(pi_company) == 0:
-        frappe.log_error(f"Company for customer {si.customer} is not available, but was requested in the intercompany invoicing of {sales_invoice}. Please check the Intercompany Settings.", "purchasing.create_pi_from_si")
+        frappe.log_error(message=f"Company for customer {si.customer} is not available, but was requested in the intercompany invoicing of {sales_invoice}. Please check the Intercompany Settings.", title="purchasing.create_pi_from_si")
         return None
     else:
         pi_company = pi_company[0]['company']
     if not frappe.db.exists("Company", pi_company):
-        frappe.log_error(f"Company {pi_company} is not available, but was requested in the intercompany invoicing of {sales_invoice}.", "purchasing.create_pi_from_si")
+        frappe.log_error(message=f"Company {pi_company} is not available, but was requested in the intercompany invoicing of {sales_invoice}.", title="purchasing.create_pi_from_si")
         return None
     suppliers = frappe.get_all("Supplier", filters={'supplier_name': si.company}, fields=['name'])
     if suppliers and len(suppliers) == 1:
         if len(suppliers) > 1:
-            frappe.log_error(f"Found {len(suppliers)} Supplier for Company {si.company} on Sales Invoice {si.name}. Going to take the first one.", "purchasing.create_pi_from_si")
+            frappe.log_error(message=f"Found {len(suppliers)} Supplier for Company {si.company} on Sales Invoice {si.name}. Going to take the first one.", title="purchasing.create_pi_from_si")
         pi_supplier = suppliers[0]['name']
     else:
-        frappe.log_error(f"Found no Supplier for Company {si.company} on Sales Invoice {si.name}. Going to return.", "purchasing.create_pi_from_si")
+        frappe.log_error(message=f"Found no Supplier for Company {si.company} on Sales Invoice {si.name}. Going to return.", title="purchasing.create_pi_from_si")
         return None
     pi_cost_center = frappe.get_value("Company", pi_company, "cost_center")
     # find tax template based on sales invoice taxes
     pi_tax_template = find_purchase_tax_template(si.taxes_and_charges, pi_company)
     if not pi_tax_template:
-        frappe.log_error(f"Cannot create purchase invoice, because no purchase tax template was found for {sales_invoice}. Going to return.", "purchasing.create_pi_from_si")
+        frappe.log_error(message=f"Cannot create purchase invoice, because no purchase tax template was found for {sales_invoice}. Going to return.", title="purchasing.create_pi_from_si")
         return None
 
     expense_account = frappe.get_all("Intercompany Settings Supplier",
@@ -71,7 +71,7 @@ def create_pi_from_si(sales_invoice):
 
     if len(expense_account) == 0 or not expense_account[0]['expense_account']:
         product_type_info = f"product type '{si.product_type}'" if si.product_type else "no product type"
-        frappe.log_error(f"Sales Invoice {sales_invoice}: No expense account was found for supplier {pi_supplier} and {product_type_info} for company {pi_company}. Using company default settings. Go and configure Intercompany Settings.", "purchasing.create_pi_from_si")
+        frappe.log_error(message=f"Sales Invoice {sales_invoice}: No expense account was found for supplier {pi_supplier} and {product_type_info} for company {pi_company}. Using company default settings. Go and configure Intercompany Settings.", title="purchasing.create_pi_from_si")
         expense_account = frappe.get_value("Company", pi_company, "default_expense_account")
     else:
         expense_account = expense_account[0]['expense_account']
@@ -87,7 +87,9 @@ def create_pi_from_si(sales_invoice):
         'project': si.project,
         'cost_center': pi_cost_center,
         'currency': si.currency,
+        'apply_discount_on': si.apply_discount_on,
         'additional_discount_percentage': si.additional_discount_percentage,
+        'discount_amount': si.discount_amount,
         'taxes_and_charges': pi_tax_template,
         'disable_rounded_total': 1
     })
@@ -132,7 +134,7 @@ def create_pi_from_si(sales_invoice):
             'is_private': file_record.is_private
         })
         new_file.insert(ignore_permissions=True)
-    new_pi.save()
+    # new_pi.save()
     return new_pi
 
 
@@ -241,30 +243,44 @@ def select_quotation_for_item(item_code, consolidated_total_qty, supplier_doc, c
             selection['warnings'].append(
                 f"Item {item_code}: found Supplier Quotations but none are currently valid."
             )
-        # Fallback: try to derive a rate from supplier's default price list
-        if supplier_doc.default_currency != currency:
-            conversion_rate = get_exchange_rate(from_currency=supplier_doc.default_currency, to_currency=currency, company=company, date=today_date)
-        else:
-            conversion_rate = 1
-
-        item_details = get_item_details({
-            "item_code": item_code,
-            "qty": consolidated_total_qty,
-            "price_list": supplier_doc.default_price_list,
-            "supplier": supplier_doc.name,
-            "company": company,
-            "buying": 1,
-            "currency": currency,
-            "conversion_rate": conversion_rate,
-            "doctype": "Purchase Order",
-        })
-        if item_details and item_details.get("price_list_rate") is not None:
-            selection['rate'] = flt(item_details.get("price_list_rate"))
-        else:
-            selection['warnings'].append(
-                f"Item {item_code}: no valid Item Price found in price list {supplier_doc.default_price_list}."
+        # Fallback: if the supplier price list already contains the requested currency, use that exact rate and do not convert it.
+        exact_currency_rate = None
+        if supplier_doc.default_price_list:
+            item_price_filters = {
+                "item_code": item_code,
+                "price_list": supplier_doc.default_price_list,
+                "currency": currency,
+            }
+            exact_currency_rate = frappe.db.get_value(
+                "Item Price",
+                item_price_filters,
+                "price_list_rate"
             )
+        if exact_currency_rate is not None:
+            selection['rate'] = flt(exact_currency_rate)
+        else:
+            if supplier_doc.default_currency != currency:
+                conversion_rate = get_exchange_rate(from_currency=supplier_doc.default_currency, to_currency=currency, company=company, date=today_date)
+            else:
+                conversion_rate = 1
 
+            item_details = get_item_details({
+                "item_code": item_code,
+                "qty": consolidated_total_qty,
+                "price_list": supplier_doc.default_price_list,
+                "supplier": supplier_doc.name,
+                "company": company,
+                "buying": 1,
+                "currency": currency,
+                "conversion_rate": conversion_rate,
+                "doctype": "Purchase Order",
+            })
+            if item_details and item_details.get("price_list_rate") is not None:
+                selection['rate'] = flt(item_details.get("price_list_rate"))
+            else:
+                selection['warnings'].append(
+                    f"Item {item_code}: no valid Item Price found in price list {supplier_doc.default_price_list}."
+                )
     return selection
 
 
@@ -273,8 +289,7 @@ def create_po_document_for_items(material_request_rows, total_quantity_by_item_c
 
     Returns: (po_doc, used_supplier_quotations, purchase_warnings)
     """
-    if supplier_doc.order_contact:
-        order_contact_doc = frappe.get_doc('Contact', supplier_doc.order_contact)
+    order_contact_doc = frappe.get_doc('Contact', supplier_doc.order_contact) if supplier_doc.order_contact else None
     po_doc = frappe.get_doc({
         'doctype': 'Purchase Order',
         'supplier': supplier_doc.name,
@@ -497,7 +512,7 @@ def create_po_from_open_mr(filters):
 
     if unique_purchase_warnings:
         # TODO: How to best show warnings to user on the UI side?
-        frappe.log_error(f"Created Purchase Order {po_doc.name} from Material Requests. Used Supplier Quotations: {unique_used_supplier_quotations}. Warnings: {unique_purchase_warnings}", "purchasing.create_po_from_open_mr")
+        frappe.log_error(message=f"Created Purchase Order {po_doc.name} from Material Requests. Used Supplier Quotations: {unique_used_supplier_quotations}. Warnings: {unique_purchase_warnings}", title="purchasing.create_po_from_open_mr")
     return po_doc.name
 
 
@@ -562,6 +577,9 @@ def book_as_deposit(purchase_invoice_id):
 
 @frappe.whitelist()
 def create_approval_request(assign_to, dt, dn):
+    if not assign_to:
+        frappe.throw(f"Please set an Approver before sending the {dt} {dn} for approval.")
+
     if not is_already_assigned(dt, dn):
         if assign_to == frappe.session.user and not user_has_role(frappe.session.user, "Accounts Manager"):
             frappe.throw(f"You are not allowed to assign the {dt} {dn} to yourself. Please choose another Approver.")
@@ -569,8 +587,8 @@ def create_approval_request(assign_to, dt, dn):
         add({
             'doctype': dt,
             'name': dn,
-            'assign_to': assign_to,
-            'description': f'Please check the {dt} {dn} in the <a href="https://erp.microsynth.local/desk#approval-manager">Approval Manager</a>.',
+            'assign_to': [assign_to],
+            'description': f'Please check the {dt} {dn} in the <a href="https://erp.microsynth.local/app/approval-manager">Approval Manager</a>.',
             'notify': False  # Send email
         })
         # create an Email without a direct link to the Document itself
@@ -578,7 +596,7 @@ def create_approval_request(assign_to, dt, dn):
             recipients = assign_to,
             sender = frappe.session.user,
             subject = f"Approval Request for {dt} {dn}",
-            content = f'Please check the {dt} {dn} in the <a href="https://erp.microsynth.local/desk#approval-manager">Approval Manager</a> and approve or reject it.',
+            content = f'Please check the {dt} {dn} in the <a href="https://erp.microsynth.local/app/approval-manager">Approval Manager</a> and approve or reject it.',
             send_email = True
         )
         if dt == "Purchase Invoice":
@@ -737,7 +755,7 @@ def set_default_payable_accounts(supplier, event):
             continue
         if not frappe.db.exists("Account", account):
             msg = f"Account '{account}' does not exist. Please check if it was renamed."
-            frappe.log_error(msg, "set_default_payable_accounts")
+            frappe.log_error(message=msg, title="set_default_payable_accounts")
             frappe.throw(msg)
             continue
         entry_exists = False
@@ -1675,7 +1693,7 @@ def supplier_change_fetches(supplier_id, company):
         if len(tax_templates) == 1:
             default_tax_template = tax_templates[0]['name']
         else:
-            frappe.log_error(f"There are {len(tax_templates)} default Purchase Taxes and Charges Templates for Company {company}.", "purchasing.supplier_change_fetches")
+            frappe.log_error(message=f"There are {len(tax_templates)} default Purchase Taxes and Charges Templates for Company {company}.", title="purchasing.supplier_change_fetches")
     return {'taxes_and_charges': default_tax_template,
             'payment_terms_template': supplier_doc.payment_terms,
             'default_item_code': supplier_doc.default_item,
@@ -1998,7 +2016,7 @@ def has_available_advances(purchase_invoice_id):
         return len(advances) > 0
 
     except Exception as err:
-        frappe.log_error(f"{err}\n\n{frappe.get_traceback()}", "purchasing.has_available_advances")
+        frappe.log_error(message=f"{err}\n\n{frappe.get_traceback()}", title="purchasing.has_available_advances")
         return False
 
 
@@ -2180,6 +2198,41 @@ def send_material_request_owner_emails(doc, event=None):
         )
 
 
+def validate_supplier_orderable(item_code, supplier):
+    """Prevent ordering discontinued or blocked Item/Supplier combinations."""
+    if not item_code or not supplier:
+        return
+    supplier_rows = frappe.get_all(
+        "Item Supplier",
+        filters={"parent": item_code, "parenttype": "Item", "supplier": supplier},
+        fields=["substitute_status"]
+    )
+    for row in supplier_rows:
+        substitute_status = row.get("substitute_status")
+        if substitute_status in ("Discontinued", "Blocked"):
+            frappe.throw(
+                _(f"Item {item_code} cannot be ordered from Supplier {supplier}: Substitute Status is {substitute_status}. Please select another supplier or contact the Purchasing department."),
+                _("Ordering not allowed")
+            )
+
+
+def validate_purchasing_substitute_status(doc, event=None):
+    """Apply the ordering restriction to requests and orders, including direct edits."""
+    if doc.doctype == "Material Request" and doc.material_request_type != "Purchase":
+        return
+    for row in doc.items:
+        supplier = doc.supplier if doc.doctype == "Purchase Order" else row.get("supplier")
+        validate_supplier_orderable(row.item_code, supplier)
+
+
+def validate_purchase_order(doc, event=None):
+    validate_purchasing_substitute_status(doc)
+
+
+def validate_material_request(doc, event=None):
+    validate_purchasing_substitute_status(doc)
+
+
 @frappe.whitelist()
 def create_material_request(item_code, qty, schedule_date, company, item_name=None, rate=0, currency=None, comment=None, supplier=None, requested_by=None):
     if not (item_code and qty and schedule_date and company):
@@ -2206,14 +2259,18 @@ def create_material_request(item_code, qty, schedule_date, company, item_name=No
                     supplier_currency = frappe.get_value("Supplier", supplier, "default_currency")
                     break
             if not supplier:
-                entry = item_doc.supplier_items[0]
+                entry = next((row for row in item_doc.supplier_items
+                              if row.substitute_status not in ("Discontinued", "Blocked")),
+                             item_doc.supplier_items[0])
                 supplier = entry.supplier
                 supplier_currency = frappe.get_value("Supplier", supplier, "default_currency")
-                frappe.log_error(f"Item {item_code} has multiple suppliers but none marked as 'Verified'. Using first supplier {supplier}.", "purchasing.create_material_request")
+                frappe.log_error(message=f"Item {item_code} has multiple suppliers but none marked as 'Verified' or without a status. Using supplier {supplier}.", title="purchasing.create_material_request")
         else:
             frappe.throw(f"Item {item_code} is not assigned to any Supplier, unable to create a Material Request. Please contact the purchasing department.")
     else:
         supplier_currency = frappe.get_value("Supplier", supplier, "default_currency")
+
+    validate_supplier_orderable(item_code, supplier)
 
     if (not currency or not rate) and supplier_currency:
         currency = supplier_currency
@@ -2269,6 +2326,52 @@ def _get_first_verified_supplier(item_code):
     return None
 
 
+def _build_stock_overview_material_request_comment(row, qty):
+    stock_uom = row.get("stock_uom") or "stock units"
+
+    def format_qty(value):
+        quantity = flt(value)
+        return str(int(quantity)) if quantity.is_integer() else str(quantity)
+
+    stock_usage = flt(row.get("stock_usage_3m"))
+    lead_time_days = flt(row.get("lead_time_days"))
+    lead_time_demand = (stock_usage / 90) * lead_time_days
+    safety_stock = flt(row.get("safety_stock"))
+    target_qty = stock_usage + lead_time_demand + safety_stock
+    actual_qty = flt(row.get("actual_qty"))
+    requested_qty = flt(row.get("requested_qty"))
+    ordered_qty = flt(row.get("ordered_qty"))
+    covered_qty = actual_qty + requested_qty + ordered_qty
+    min_order_qty = flt(row.get("min_order_qty"))
+    calculated_need = max(target_qty - covered_qty, 0)
+    recommended_qty = max(calculated_need, min_order_qty) if calculated_need > 0 else 0
+    recommendation_calculation = (
+        f"max({format_qty(calculated_need)}, {format_qty(min_order_qty)}) = {format_qty(recommended_qty)}"
+        if calculated_need > 0 else "0 because calculated need is not positive"
+    )
+
+    return "\n".join([
+        "Automatically created from Stock Overview.",
+        "",
+        "Values used and where they come from (quantities in Item's Stock Unit):",
+        f"Stock Usage (3m): {format_qty(stock_usage)} {stock_uom} [Stock Entries of type 'Material Issue' from the last 90 days; stock corrections excluded]",
+        f"Lead Time [d]: {format_qty(lead_time_days)} days [Item: Lead Time in days]",
+        f"Safety Stock: {format_qty(safety_stock)} {stock_uom} [Item: Safety Stock]",
+        f"Actual Qty: {format_qty(actual_qty)} {stock_uom} [current stock balance]",
+        f"Requested Qty: {format_qty(requested_qty)} {stock_uom} [from Pending Material Requests]",
+        f"Ordered Qty: {format_qty(ordered_qty)} {stock_uom} [from Purchase Orders to receive]",
+        f"Min. Order Qty: {format_qty(min_order_qty)} {stock_uom} [Item: Minimum Order Qty]",
+        "",
+        "Calculation (quantities in Item's Stock Unit):",
+        f"Lead-Time Demand = Stock Usage (3m) / 90 days * Lead Time [d] = {format_qty(stock_usage)} / 90 * {format_qty(lead_time_days)} days = {format_qty(lead_time_demand)} {stock_uom}",
+        f"Target stock level = Stock Usage (3m) + Lead-Time Demand + Safety Stock = {format_qty(stock_usage)} + {format_qty(lead_time_demand)} + {format_qty(safety_stock)} = {format_qty(target_qty)} {stock_uom}",
+        f"Already covered = Actual Qty + Requested Qty + Ordered Qty = {format_qty(actual_qty)} + {format_qty(requested_qty)} + {format_qty(ordered_qty)} = {format_qty(covered_qty)} {stock_uom}",
+        f"Calculated need = max(target quantity - already covered, 0) = max({format_qty(target_qty)} - {format_qty(covered_qty)}, 0) = {format_qty(calculated_need)} {stock_uom}",
+        f"To Order (3 months) = max(calculated need, Min. Order Qty) when need is positive; otherwise 0 = {recommendation_calculation} {stock_uom}",
+        f"Material Request quantity = To Order (3 months) rounded up to a whole stock unit = {format_qty(qty)} {stock_uom}",
+    ])
+
+
 def _create_material_request_draft(item_code, qty, schedule_date, company, supplier, requested_by, comment):
     if not (item_code and qty and schedule_date and company and supplier):
         frappe.throw("Required parameters missing for Material Request draft creation")
@@ -2318,7 +2421,7 @@ def create_material_request_drafts_from_stock_overview(company="Microsynth AG", 
     Scope:
     - Only items present in "Oligo Modifier Stock"
     - Only items with at least one Verified Item Supplier
-    - Qty is always ceil(to_order)
+    - Qty is the rounded-up replenishment need, subject to Item minimum order quantity
     - One Material Request Draft per qualifying row
 
     Cron job example (execution weekly on Wednesday at 03:35):
@@ -2332,7 +2435,6 @@ def create_material_request_drafts_from_stock_overview(company="Microsynth AG", 
     from microsynth.microsynth.report.oligo_modifier_stock.oligo_modifier_stock import get_data as get_oligo_modifier_stock_data
 
     requested_by = "Administrator"
-    mr_comment = "Automatically created from Stock Overview"
     schedule_date = add_days(today(), required_by_days)
 
     previous_user = frappe.session.user
@@ -2377,7 +2479,8 @@ def create_material_request_drafts_from_stock_overview(company="Microsynth AG", 
                     "qty": qty,
                     "supplier": supplier,
                     "schedule_date": str(schedule_date),
-                    "company": company
+                    "company": company,
+                    "comment": _build_stock_overview_material_request_comment(row, qty)
                 })
                 continue
 
@@ -2388,7 +2491,7 @@ def create_material_request_drafts_from_stock_overview(company="Microsynth AG", 
                 company=company,
                 supplier=supplier,
                 requested_by=requested_by,
-                comment=mr_comment
+                comment=_build_stock_overview_material_request_comment(row, qty)
             )
             created.append({"material_request": mr_name, "item_code": item_code, "qty": qty, "supplier": supplier})
 
@@ -2406,7 +2509,7 @@ def create_material_request_drafts_from_stock_overview(company="Microsynth AG", 
             "planned": planned,
             "skipped": skipped
         }
-        frappe.log_error(json.dumps(summary, indent=2), "purchasing.create_material_request_drafts_from_stock_overview")
+        frappe.log_error(message=json.dumps(summary, indent=2), title="purchasing.create_material_request_drafts_from_stock_overview")
         return summary
     finally:
         if frappe.session.user != previous_user:
@@ -2431,7 +2534,7 @@ def create_mr_from_item_request(item_request_id, item):
         ir.save()
         return mr_id
     except Exception as err:
-        frappe.log_error(f"{err}\n\n{frappe.get_traceback()}", "purchasing.create_mr_from_item_request")
+        frappe.log_error(message=f"{err}\n\n{frappe.get_traceback()}", title="purchasing.create_mr_from_item_request")
         frappe.throw(f"Error creating Material Request from Item Request {item_request_id}: {err}")
 
 
@@ -2459,7 +2562,7 @@ def check_unbatched_items(item_codes):
 
         if has_batch_no is None:
             # Item does not exist — optionally skip or log
-            frappe.log_error(f"Item not found: {item_code}", "Batch Validation")
+            frappe.log_error(message=f"Item not found: {item_code}", title="Batch Validation")
             continue  # or raise exception if strict
 
         if has_batch_no:
@@ -2561,11 +2664,21 @@ def check_po_item_prices(purchase_order_name):
         if item.item_code == "P020000":  # skip Inbound Freight Item
             continue
 
-        # Fetch all existing prices for this Item & Price List
+        item_uom = (item.uom or "").strip() or frappe.db.get_value("Item", item.item_code, "purchase_uom") or frappe.db.get_value("Item", item.item_code, "stock_uom")
+
+        # Fetch all existing prices for this Item, UOM and Price List
+        price_filters = [
+            ["price_list", "=", price_list],
+            ["item_code", "=", item.item_code],
+            ["min_qty", "<=", item.qty],
+        ]
+        if item_uom:
+            price_filters.append(["uom", "=", item_uom])
+
         item_prices = frappe.get_all(
             "Item Price",
-            filters=[["price_list", "=", price_list], ["item_code", "=", item.item_code], ["min_qty", "<=", item.qty]],
-            fields=["name", "min_qty", "price_list_rate"],
+            filters=price_filters,
+            fields=["name", "min_qty", "uom", "price_list_rate"],
             order_by="min_qty desc",
         )
 
@@ -2574,6 +2687,7 @@ def check_po_item_prices(purchase_order_name):
             add_list.append({
                 "item_code": item.item_code,
                 "item_name": item.item_name,
+                "uom": item_uom,
                 "min_qty": 1,
                 "current_rate": None,
                 "rate": flt(item.rate, precision),
@@ -2590,6 +2704,7 @@ def check_po_item_prices(purchase_order_name):
             update_list.append({
                 "item_code": item.item_code,
                 "item_name": item.item_name,
+                "uom": current_price.get("uom") or item_uom,
                 "min_qty": current_price.min_qty,
                 "current_rate": current_rate,
                 "rate": new_rate,
@@ -2620,24 +2735,30 @@ def apply_item_price_changes(price_list, adds, updates):
         doc.item_code = entry["item_code"]
         doc.price_list = price_list
         doc.min_qty = flt(entry["min_qty"])
+        doc.uom = entry.get("uom") or frappe.db.get_value("Item", entry["item_code"], "purchase_uom") or frappe.db.get_value("Item", entry["item_code"], "stock_uom")
         doc.price_list_rate = flt(entry["rate"])
         doc.selling = 0
         doc.buying = 1
         doc.save(ignore_permissions=True)
 
     for entry in updates:
+        filters = {
+            "price_list": price_list,
+            "item_code": entry["item_code"],
+            "min_qty": entry["min_qty"]
+        }
+        if entry.get("uom"):
+            filters["uom"] = entry["uom"]
         ip = frappe.get_all(
             "Item Price",
-            filters={
-                "price_list": price_list,
-                "item_code": entry["item_code"],
-                "min_qty": entry["min_qty"]
-            },
+            filters=filters,
             limit=1,
         )
         if ip:
             doc = frappe.get_doc("Item Price", ip[0].name)
             doc.price_list_rate = flt(entry["rate"])
+            if entry.get("uom"):
+                doc.uom = entry["uom"]
             doc.save(ignore_permissions=True)
 
     frappe.db.commit()
@@ -2725,6 +2846,26 @@ def add_location_to_item(item, location):
 
     doc.append("storage_locations", {"location": location})
     doc.save(ignore_permissions=True)
+
+
+@frappe.whitelist()
+def delete_locations_from_item(item, locations):
+    """Remove selected Item assignments without deleting the Location documents."""
+    if isinstance(locations, str):
+        locations = json.loads(locations)
+    if not isinstance(locations, list) or any(not isinstance(location, str) for location in locations):
+        frappe.throw(_("Locations must be a list of Location names."))
+    if not locations:
+        return
+
+    doc = frappe.get_doc("Item", item)
+    doc.check_permission("read")
+    selected = set(locations)
+    rows = doc.get("storage_locations") or []
+    remaining = [row for row in rows if row.location not in selected]
+    if len(remaining) != len(rows):
+        doc.set("storage_locations", remaining)
+        doc.save(ignore_permissions=True)
 
 
 @frappe.whitelist()
@@ -3726,7 +3867,7 @@ def report_purchase_receipt_drafts(company="Microsynth AG"):
     if len(purchase_receipt_drafts):
         pr_draft_details = ""
         for pr in purchase_receipt_drafts:
-            url = f"https://erp.microsynth.local/desk#Form/Purchase%20Receipt/{pr['name']}"
+            url = f"https://erp.microsynth.local/app/purchase-receipt/{pr['name']}"
             pr_draft_details += f"<br><a href={url}>{pr['name']}</a>: {pr['title']}, created {pr['creation']} by {pr['owner']}"
 
         email_template = frappe.get_doc("Email Template", "Purchase Receipt Drafts to be submitted")

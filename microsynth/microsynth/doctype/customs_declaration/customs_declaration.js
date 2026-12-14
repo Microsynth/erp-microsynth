@@ -13,7 +13,7 @@ frappe.ui.form.on('Customs Declaration', {
                 if (!w) {
                     frappe.msgprint(__("Please enable pop-ups")); return;
                 }
-            });
+            }, __("Download") );
             frm.add_custom_button(__("Download AT"), function() {
                 var w = window.open(
                     frappe.urllib.get_full_url("/api/method/microsynth.microsynth.doctype.customs_declaration.customs_declaration.create_partial_pdf"  
@@ -23,7 +23,7 @@ frappe.ui.form.on('Customs Declaration', {
                 if (!w) {
                     frappe.msgprint(__("Please enable pop-ups")); return;
                 }
-            });
+            }, __("Download") );
             frm.add_custom_button(__("Download EU"), function() {
                 var w = window.open(
                     frappe.urllib.get_full_url("/api/method/microsynth.microsynth.doctype.customs_declaration.customs_declaration.create_partial_pdf"  
@@ -33,7 +33,17 @@ frappe.ui.form.on('Customs Declaration', {
                 if (!w) {
                     frappe.msgprint(__("Please enable pop-ups")); return;
                 }
-            });
+            }, __("Download") );
+            frm.add_custom_button(__("Download MIC-Passar XML"), function() {
+                var w = window.open(
+                    frappe.urllib.get_full_url("/api/method/microsynth.microsynth.doctype.customs_declaration.customs_declaration.create_mic_passar_xml"  
+                            + "?doc=" + encodeURIComponent(frm.doc.name)
+                    )
+                );
+                if (!w) {
+                    frappe.msgprint(__("Please enable pop-ups")); return;
+                }
+            }, __("Download") );
         }
     }
 });

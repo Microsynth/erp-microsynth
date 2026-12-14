@@ -10,10 +10,13 @@ from microsynth.microsynth.shipping import SHIPPING_SERVICES
 
 def validate_filters(filters):
     if not filters.get("from_date"):
-        frappe.throw("From Date is required")
+        frappe.msgprint("From Date is required")
+        return False
 
     if filters.get("to_date") and filters.get("to_date") < filters.get("from_date"):
-        frappe.throw("To Date cannot be before From Date")
+        frappe.msgprint("To Date cannot be before From Date")
+        return False
+    return True
 
 
 def get_data(filters):
@@ -118,7 +121,7 @@ def get_data(filters):
             # URL for clickable cell
             date_filter = ["Between", [f"{year}-{mon:02d}-01", f"{year}-{mon:02d}-{last_day}"]]
             encoded_filter = urllib.parse.quote(str(date_filter).replace("'", '"'))
-            url = f'desk#List/Delivery%20Note/List?item_code={item_code}&posting_date={encoded_filter}&docstatus=1'
+            url = f'/app/delivery-note?item_code={item_code}&posting_date={encoded_filter}&docstatus=1'
 
             # HTML cell with link
             row[month] = f'<a href="{url}" target="_blank">{count}</a>'
@@ -131,6 +134,7 @@ def get_data(filters):
 
 
 def execute(filters=None):
-    validate_filters(filters)
+    if not validate_filters(filters or {}):
+        return [], []
     columns, data = get_data(filters)
     return columns, data
