@@ -7597,3 +7597,64 @@ def fix_sales_item_default_warehouses(try_run=True):
         if not try_run:
             frappe.db.set_value("Item Default", default.name, "default_warehouse", target_warehouse)
     print(f"Item Defaults {'to be fixed' if try_run else 'fixed'}: {len(changes)}")
+
+
+def restore_missing_owner_and_creation(dry_run=True, verbose=False):
+    """
+    Restore missing metadata from the oldest dated Version for each document.
+
+    Version metadata describes the version event, not necessarily the document's
+    original creation. Existing document values are never replaced.
+
+    bench execute microsynth.microsynth.migration.restore_missing_owner_and_creation --kwargs "{'dry_run': True, 'verbose': True}"
+    """
+    counts = {"affected": 0, "recoverable": 0, "unresolved": 0}
+
+    for doctype in ("Customer", "Contact", "Address"):
+        records = frappe.db.sql(
+            f"""SELECT name, owner, creation FROM `tab{doctype}`
+                WHERE owner IS NULL OR owner = '' OR creation IS NULL""",
+            as_dict=True,
+        )
+        for record in records:
+            counts["affected"] += 1
+            versions = frappe.db.sql(
+                """SELECT name, owner, creation FROM `tabVersion`
+                   WHERE ref_doctype = %s AND docname = %s AND creation IS NOT NULL
+                   ORDER BY creation ASC, name ASC LIMIT 1""",
+                (doctype, record["name"]),
+                as_dict=True,
+            )
+            version = versions[0] if versions else None
+            values = {}
+            if version:
+                if not record["owner"] and version["owner"]:
+                    values["owner"] = version["owner"]
+                if not record["creation"] and version["creation"]:
+                    values["creation"] = version["creation"]
+
+            missing = [field for field in ("owner", "creation")
+                       if not record[field] and field not in values]
+            if missing:
+                counts["unresolved"] += 1
+                print(f"[WARNING] {doctype} {record['name']}: cannot restore {', '.join(missing)} from the oldest dated Version")
+            if not values:
+                continue
+
+            counts["recoverable"] += 1
+            if verbose:
+                action = "WOULD UPDATE" if dry_run else "UPDATE"
+                print(f"[{action}] {doctype} {record['name']}: {values} from Version {version['name']}")
+            if not dry_run:
+                frappe.db.sql(
+                    f"""UPDATE `tab{doctype}` SET
+                        owner = CASE WHEN owner IS NULL OR owner = '' THEN COALESCE(%s, owner) ELSE owner END,
+                        creation = CASE WHEN creation IS NULL THEN COALESCE(%s, creation) ELSE creation END
+                        WHERE name = %s""",
+                    (values.get("owner"), values.get("creation"), record["name"]),
+                )
+
+    if not dry_run and counts["recoverable"]:
+        frappe.db.commit()
+    print(f"Done. dry_run={dry_run}, affected={counts['affected']}, recoverable={counts['recoverable']}, unresolved={counts['unresolved']}")
+    return counts
