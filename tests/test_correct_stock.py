@@ -19,6 +19,8 @@ class TestCreateStockEntry(unittest.TestCase):
         self.doc.submit.side_effect = self.assert_explicit_batches
         self.frappe = Mock()
         self.frappe.new_doc.return_value = self.doc
+        self.frappe.utils.nowdate.return_value = '2026-12-14'
+        self.frappe.utils.nowtime.return_value = '12:34:56'
         self.frappe.db.get_value.return_value = 'Test Company'
         self.frappe.throw.side_effect = ValueError
         namespace = {'frappe': self.frappe}
@@ -27,6 +29,8 @@ class TestCreateStockEntry(unittest.TestCase):
         self.item = SimpleNamespace(name='TEST-ITEM', stock_uom='Unit')
 
     def assert_explicit_batches(self):
+        self.assertEqual(self.doc.posting_date, '2026-12-14')
+        self.assertEqual(self.doc.posting_time, '12:34:56')
         for row in self.items:
             self.assertEqual(row['use_serial_batch_fields'], 1)
             self.assertTrue(row['batch_no'])

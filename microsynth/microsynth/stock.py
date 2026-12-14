@@ -63,6 +63,8 @@ def issue_material(company, user, items):
 
 def create_stock_entry(item, warehouse, rows, purpose):
     doc = frappe.new_doc("Stock Entry")
+    doc.posting_date = frappe.utils.nowdate()
+    doc.posting_time = frappe.utils.nowtime()
     doc.stock_entry_type = purpose
     doc.company = frappe.db.get_value("Warehouse", warehouse, "company")
     doc.remarks = "Stock correction via Correct Stock"

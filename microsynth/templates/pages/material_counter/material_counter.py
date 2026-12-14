@@ -83,6 +83,8 @@ def create_stock_entry(items, warehouse, user):
     company = frappe.get_value("Company", {"abbr": company_code}, "name") or company_code
 
     stock_entry = frappe.new_doc("Stock Entry")
+    stock_entry.posting_date = frappe.utils.nowdate()
+    stock_entry.posting_time = frappe.utils.nowtime()
     stock_entry.stock_entry_type = "Material Issue"
     stock_entry.company = company
     stock_entry.set_warehouse = warehouse

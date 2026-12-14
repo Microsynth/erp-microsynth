@@ -65,6 +65,8 @@ def issue_material(company, user, items):
 
         # Create Stock Entry
         stock_entry = frappe.new_doc("Stock Entry")
+        stock_entry.posting_date = frappe.utils.nowdate()
+        stock_entry.posting_time = frappe.utils.nowtime()
         stock_entry.stock_entry_type = "Material Issue"
         stock_entry.company = company
         stock_entry.owner = user
