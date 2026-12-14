@@ -8,16 +8,16 @@ from frappe import _
 
 def get_columns():
 	return [
-		{"label": _("Sales Invoice"), "fieldname": "sales_invoice", "fieldtype": "Link", "options": "Sales Invoice", "width": 110},
-		{"label": _("Posting Date"), "fieldname": "posting_date", "fieldtype": "Date", "width": 90},
+		{"label": _("Sales Invoice"), "fieldname": "sales_invoice", "fieldtype": "Link", "options": "Sales Invoice", "width": 170},
+		{"label": _("Posting Date"), "fieldname": "posting_date", "fieldtype": "Date", "width": 100},
 		{"label": _("Company"), "fieldname": "company", "fieldtype": "Link", "options": "Company", "width": 150},
-		{"label": _("Customer"), "fieldname": "customer", "fieldtype": "Link", "options": "Customer", "width": 80},
+		{"label": _("Customer"), "fieldname": "customer", "fieldtype": "Link", "options": "Customer", "width": 100},
 		{"label": _("Customer Name"), "fieldname": "customer_name", "fieldtype": "Data", "width": 300},
 		{"label": _("External Debitor Number"), "fieldname": "ext_debitor_number", "fieldtype": "Data", "width": 160},
-		{"label": _("Net Total"), "fieldname": "net_total", "fieldtype": "Currency", "options": "currency", "width": 90},
-		{"label": _("Taxes and Charges"), "fieldname": "total_taxes_and_charges", "fieldtype": "Currency", "options": "currency", "width": 125},
-		{"label": _("Grand Total"), "fieldname": "grand_total", "fieldtype": "Currency", "options": "currency", "width": 90},
-		{"label": _("Currency"), "fieldname": "currency", "fieldtype": "Data", "width": 75},
+		{"label": _("Net Total"), "fieldname": "net_total", "fieldtype": "Currency", "options": "currency", "width": 130},
+		{"label": _("Taxes and Charges"), "fieldname": "total_taxes_and_charges", "fieldtype": "Currency", "options": "currency", "width": 130},
+		{"label": _("Grand Total"), "fieldname": "grand_total", "fieldtype": "Currency", "options": "currency", "width": 130},
+		{"label": _("Currency"), "fieldname": "currency", "fieldtype": "Data", "width": 90},
 	]
 
 
