@@ -7713,3 +7713,38 @@ def repair_partially_ordered_quotation_item_links(apply_changes=0):
         pluck="name", order_by="name",
     )
     return [repair_quotation_item_links(quotation, apply_changes) for quotation in quotations]
+
+
+def rename_sales_orders_and_sales_invoices(dry_run=True):
+    """
+    Rename misnamed orders and invoices using their company naming series.
+
+    The preview does not allocate names or advance naming series counters.
+    Note: Frappe uses the current year when generating names.
+
+    bench execute microsynth.microsynth.migration.rename_sales_orders_and_sales_invoices --kwargs "{'dry_run': True}"
+    """
+    from frappe.model.naming import make_autoname
+
+    changes = []
+    for doctype, name_filter, fields in (
+        ("Sales Order", ["not like", "SO-%"], ["name", "company"]),
+        ("Sales Invoice", ["like", "DN-%"], ["name", "company", "is_return"]),
+    ):
+        documents = frappe.get_all(doctype, filters={"name": name_filter}, fields=fields, order_by="name")
+        for document in documents:
+            if not document.get("company"):
+                raise ValueError(f"{doctype} '{document['name']}' has no company; cannot determine naming series")
+            series_type = "Credit Note" if doctype == "Sales Invoice" and document.get("is_return") else doctype
+            series = get_naming_series(series_type, document["company"])
+            changes.append((doctype, document["name"], series))
+
+    for doctype, old_name, series in changes:
+        if dry_run:
+            print(f"Would rename {doctype} '{old_name}' using series '{series}'.")
+        else:
+            new_name = make_autoname(series)
+            frappe.rename_doc(doctype, old_name, new_name, force=True)
+            print(f"Renamed {doctype} '{old_name}' to '{new_name}'.")
+
+    print(f"{'Would rename' if dry_run else 'Renamed'} {len(changes)} documents.")
