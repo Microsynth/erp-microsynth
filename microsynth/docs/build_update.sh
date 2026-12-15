@@ -16,12 +16,12 @@ echo "pull code: frappe"
 cd /home/frappe/frappe-bench/apps/frappe
 git pull
 
-echo "pull code: microsynth"
-cd /home/frappe/frappe-bench/apps/microsynth
+echo "pull code: hrms"
+cd /home/frappe/frappe-bench/apps/hrms
 git pull
 
-echo "pull code: frappe"
-cd /home/frappe/frappe-bench/apps/frappe
+echo "pull code: microsynth"
+cd /home/frappe/frappe-bench/apps/microsynth
 git pull
 
 echo "set permissions"
