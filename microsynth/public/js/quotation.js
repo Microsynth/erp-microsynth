@@ -137,7 +137,7 @@ frappe.ui.form.on('Quotation', {
                                     function() {
                                         // User confirmed to create another Sales Order
                                         frappe.model.open_mapped_doc({
-                                            'method': "erpnext.selling.doctype.quotation.quotation.make_sales_order",
+                                            'method': "microsynth.microsynth.quotation.make_sales_order",
                                             'frm': cur_frm
                                         });
                                     },
@@ -148,7 +148,7 @@ frappe.ui.form.on('Quotation', {
                             } else {
                                 // No Sales Orders found — create a new one
                                 frappe.model.open_mapped_doc({
-                                    'method': "erpnext.selling.doctype.quotation.quotation.make_sales_order",
+                                    'method': "microsynth.microsynth.quotation.make_sales_order",
                                     'frm': cur_frm
                                 });
                             }

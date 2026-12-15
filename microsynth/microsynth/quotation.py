@@ -308,6 +308,20 @@ def quotation_on_submit(doc, event=None):
 
 
 @frappe.whitelist()
+def make_sales_order(source_name, target_doc=None):
+    """
+    Wrapper for erpnext.selling.doctype.quotation.quotation.make_sales_order.
+    Quotations may be ordered multiple times, so already ordered items are kept with their full quantity.
+    """
+    from unittest.mock import patch
+    from erpnext.selling.doctype.quotation.quotation import make_sales_order as core_make_sales_order
+
+    # core subtracts already ordered quantities and drops fully ordered rows
+    with patch("erpnext.selling.doctype.quotation.quotation.get_ordered_items", return_value={}):
+        return core_make_sales_order(source_name, target_doc)
+
+
+@frappe.whitelist()
 def get_sales_orders_linked_to_quotation(quotation_name):
     return frappe.db.sql("""
         SELECT `tabSales Order`.`name`,
