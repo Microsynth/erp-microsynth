@@ -23,6 +23,13 @@ frappe.ui.form.on('Sales Order', {
             cur_frm.set_df_property('po_date', 'read_only', 1);
         }
 
+        if (frm.doc.__islocal) {
+            // delayed after refresh set naming series to compensate for missing company change trigger when Sales Invoice form was open before
+            setTimeout(function () {
+                set_naming_series(frm);
+            }, 500);
+        }
+
         // link intercompany order
         if (!frm.doc.__islocal && frm.doc.docstatus == 1) {
             has_intercompany_order(frm).then(response => {
@@ -164,6 +171,10 @@ frappe.ui.form.on('Sales Order', {
         // block Product Type NGS
         if (frm.doc.product_type === "NGS") {
             frappe.throw(__("Product Type NGS is deprecated. Please use Genetic Analysis instead."))
+        }
+        // assure valid naming series
+        if (frm.doc.__islocal) {
+            set_naming_series(frm); 
         }
     },
     before_submit(frm) {
