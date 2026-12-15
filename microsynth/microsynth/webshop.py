@@ -25,6 +25,7 @@ from microsynth.microsynth.utils import (
     update_address_links_from_contact,
     send_email_from_template
 )
+from microsynth.microsynth.quotation import find_quotation_item
 from microsynth.microsynth.taxes import find_dated_tax_template
 from microsynth.microsynth.marketing import lock_contact_by_name
 from microsynth.microsynth.naming_series import get_naming_series
@@ -1597,6 +1598,8 @@ def place_order(content, client="webshop"):
             if item.item_code in quotation_rate:                    # check if this item had a quotation rate
                 item.rate = quotation_rate[item.item_code]
                 item.price_list_rate = quotation_rate[item.item_code]
+            if item.prevdoc_docname == quotation:
+                item.quotation_item = find_quotation_item(qtn_doc, item)
         so_doc.save()
         so_doc = apply_discount(qtn_doc, so_doc)
 
