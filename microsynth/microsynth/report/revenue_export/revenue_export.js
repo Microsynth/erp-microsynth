@@ -51,7 +51,7 @@ frappe.query_reports["Revenue Export"] = {
             "fieldtype": "Link",
             "options": "Fiscal Year",
             "reqd": 1,
-            "default": frappe.defaults.get_user_default("fiscal_year") || frappe.defaults.get_global_default("fiscal_year")
+            "default": erpnext.utils.get_fiscal_year(frappe.datetime.get_today())
         },
         {
             "fieldname": "month",
