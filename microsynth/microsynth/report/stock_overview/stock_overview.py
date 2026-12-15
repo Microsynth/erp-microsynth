@@ -112,7 +112,7 @@ def get_data(filters):
                     `tabStock Entry`.`docstatus` = 1
                     AND `tabStock Entry`.`stock_entry_type` = 'Material Issue'
                     AND IFNULL(`tabStock Entry`.`remarks`, '') NOT LIKE 'Stock correction via Correct Stock%%'
-                    AND `tabStock Entry`.`posting_date` >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+                    AND `tabStock Entry`.`posting_date` > DATE_SUB(CURDATE(), INTERVAL 90 DAY)
                     AND `tabStock Entry`.`posting_date` <= CURDATE()
                     AND `tabStock Entry Detail`.`item_code` = `tabItem`.`name`
                     AND `tabStock Entry Detail`.`s_warehouse` = `tabBin`.`warehouse`
