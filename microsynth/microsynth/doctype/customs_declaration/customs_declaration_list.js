@@ -9,6 +9,8 @@ frappe.listview_settings['Customs Declaration'] = {
 function create_customs_declaration(date, company) {
     frappe.call({
         "method": "microsynth.microsynth.doctype.customs_declaration.customs_declaration.create_customs_declaration",
+        "freeze": true,
+        "freeze_message": __("Creating customs declaration..."),
         "callback": function(response) {
             if (response.message) {
                 // redirect to the new record

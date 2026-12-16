@@ -57,7 +57,7 @@ class CustomsDeclaration(Document):
         return
 
 
-@frappe.whitelist(methods=["GET"])
+@frappe.whitelist(methods=["POST"])
 def create_customs_declaration():
     cd = frappe.get_doc({
         'doctype':'Customs Declaration',
