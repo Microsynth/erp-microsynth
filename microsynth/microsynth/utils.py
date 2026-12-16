@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2022-2024, libracore (https://www.libracore.com) and contributors
+# Copyright (c) 2022-2026, libracore (https://www.libracore.com) and contributors
 # For license information, please see license.txt
 
 import os
 import re
 import frappe
+from frappe import _
 import json
 from datetime import datetime, date, timedelta
 from frappe.utils import flt, rounded, get_url_to_form, nowdate
@@ -2929,22 +2930,22 @@ def force_cancel(dt, dn):
 
 
 def set_record_cancelled(dt, dn, status_update="", key="name", parent_dt=None):
-    frappe.db.sql("""
+    if not frappe.db.exists("DocType", dt):
+        frappe.throw( _("Invalid DocType") )
+    if not frappe.get_meta(dt).has_field(key) and key not in ["_assign", "owner", "name", "docstatus", "creation", "modified", "modified_by"]:
+        frappe.throw( _("Invalid key") )
+    sql_query = f"""
         UPDATE `tab{dt}`
         SET
             `docstatus` = 2
-            {status}
+            %(status)s
         WHERE
-            `{key}` = "{dn}"
+            `{key}` = %(dn)s
             AND `docstatus` = 0
-            {parent};
-    """.format(
-        dt=dt,
-        dn=dn,
-        status=status_update,
-        key=key,
-        parent=""" AND `parenttype` = "{0}" """.format(parent_dt) if parent_dt else "")
-    )
+    """
+    if parent_dt:
+        sql_query += """ AND `parenttype` = %(parent_dt)s """
+    frappe.db.sql(sql_query, {'dn': dn, 'status': status_update,'parent_dt': parent_dt} )
     return
 
 
@@ -2952,13 +2953,16 @@ def user_has_role(user, role):
     """
     Check if a user has a given role
     """
-    role_matches = frappe.db.sql(f"""
+    role_matches = frappe.db.sql("""
         SELECT `parent`, `role`
         FROM `tabHas Role`
-        WHERE `parent` = "{user}"
-          AND `role` = "{role}"
+        WHERE `parent` = %(user)s
+          AND `role` = %(role)s
           AND `parenttype` = "User";
-        """, as_dict=True)
+        """, {
+        'user': user, 'role': role}, 
+        as_dict=True
+    )
 
     return len(role_matches) > 0
 
