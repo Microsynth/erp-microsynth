@@ -612,7 +612,7 @@ def create_update_address(address=None, client="webshop"):
     """
     
     # role access protection (note: API exposed)
-    if not has_role(frappe.session.user, "Sales User"):
+    if not user_has_role(frappe.session.user, "Sales User"):
         return {'success': False, 'message': "Failed to create or update address", 'internal_message': "Invalid permission level/role for this session"}
     if not address:
         return {'success': False, 'internal_message': "Address missing", 'message': "Failed to create or update address"}
@@ -645,7 +645,7 @@ def get_user_details(person_id, client="webshop"):
     """
     
     # role access protection (note: API exposed)
-    if not has_role(frappe.session.user, "Sales User"):
+    if not user_has_role(frappe.session.user, "Sales User"):
         return {'success': False, 'message': "Failed to get user details", 'internal_message': "Invalid permission level/role for this session"}
 
     # get contact
@@ -2001,7 +2001,7 @@ def update_address_gps(person_id, gps_lat, gps_long, client="webshop"):
     """
     
     # role access protection (note: API exposed)
-    if not has_role(frappe.session.user, "Sales User"):
+    if not user_has_role(frappe.session.user, "Sales User"):
         return {'success': False, 'message': "Failed to update GPS data", 'internal_message': "Invalid permission level/role for this session"}
 
     if frappe.db.exists("Address", person_id):
