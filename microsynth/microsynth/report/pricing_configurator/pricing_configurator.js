@@ -252,18 +252,22 @@ function edit_cell(item_code, price_list, qty, value) {
             {'fieldname': 'price_list', 'fieldtype': 'Link', 'options': "Price List", 'label': __('Price List'), 'read_only': 1, 'default': price_list},
             {'fieldname': 'item_code', 'fieldtype': 'Link', 'options': "Item", 'label': __('Item'), 'read_only': 1, 'default': item_code},
             {'fieldname': 'qty', 'fieldtype': 'Float', 'precision': 2, 'label': __('Quantity'), 'read_only': 1, 'default': qty},
-            {'fieldname': 'rate', 'fieldtype': 'Float', 'precision': 2, 'label': __('Rate'), 'reqd': 1, 'default': value}
+            {'fieldname': 'rate', 'fieldtype': 'Float', 'precision': 2, 'label': __('Rate'), 'default': value}
         ],
-        'primary_action': function(){
+        'primary_action': function(values){
+            var rate = d.fields_dict.rate.get_value();
+            if (rate === null || rate === undefined || rate === '') {
+                frappe.msgprint(__('Rate is required'));
+                return;
+            }
             d.hide();
-            var values = d.get_values();
             frappe.call({
                 'method': "microsynth.microsynth.report.pricing_configurator.pricing_configurator.set_rate",
                 'args':{
                     'item_code': values.item_code,
                     'price_list': values.price_list,
                     'qty': values.qty,
-                    'rate': values.rate
+                    'rate': rate
                 },
                 'callback': function(r)
                 {
