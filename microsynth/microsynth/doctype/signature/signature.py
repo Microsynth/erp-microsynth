@@ -81,7 +81,7 @@ def user_has_role(user, role):
 @frappe.whitelist(methods=["POST"])
 def is_password_approval_password(user, password):
     if user != frappe.session.user:
-        frappe.throw(f"{resetting_user=} != {frappe.session.user=}. Please tell the IT App group how you did that.")
+        frappe.throw(f"{user=} != {frappe.session.user=}. Please tell the IT App group how you did that.")
     approval_pw = get_decrypted_password("Signature", user, "approval_password", False)
     if password == approval_pw:
         return True
