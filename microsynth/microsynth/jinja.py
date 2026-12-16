@@ -7,10 +7,10 @@ from microsynth.microsynth.report.pricing_configurator.pricing_configurator impo
 from frappe.utils import cint
 import unicodedata
 
-"""
-Jinja endpoint to get pricelist rate and reference rate for an item
-"""
 def get_price_list_rate(item_code, price_list, qty=1):
+    """
+    Jinja endpoint to get pricelist rate and reference rate for an item
+    """
     data = {
         'rate': get_rate(item_code, price_list, qty),
         'reference_rate': get_rate(item_code,
@@ -19,10 +19,11 @@ def get_price_list_rate(item_code, price_list, qty=1):
     }
     return data
 
-"""
-Jinja endpoint to find destination region classification
-"""
+
 def get_destination_classification(so=None, dn=None, si=None):
+    """
+    Jinja endpoint to find destination region classification
+    """
     # check if one of the reference documents are provided
     if not so and not dn and not si:
         frappe.throw("Please provide one reference document")
@@ -49,10 +50,11 @@ def get_destination_classification(so=None, dn=None, si=None):
         else:
             return "ROW"
 
-"""
-XML-encoding and clean up
-"""
+
 def xml_normalize(s, length):
+    """
+    XML-encoding and clean up
+    """
     translation_table = {
         #'ä': 'a',
         #'ö': 'o',
@@ -87,10 +89,11 @@ def xml_normalize(s, length):
 
     return normalized_s[:length]
 
-"""
-Jinja endpoint to get country -> code lookup codelist
-"""
+
 def get_country_codelist():
+    """
+    Jinja endpoint to get country -> code lookup codelist
+    """
     countries = frappe.get_all("Country", fields=['name', 'code'])
     
     codelist = {}
