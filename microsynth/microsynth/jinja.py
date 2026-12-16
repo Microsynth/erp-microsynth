@@ -55,6 +55,8 @@ def xml_normalize(s, length):
     """
     XML-encoding and clean up
     """
+    if not s or not cint(length):
+        return ""
     translation_table = {
         #'ä': 'a',
         #'ö': 'o',
