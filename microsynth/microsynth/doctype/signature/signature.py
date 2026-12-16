@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2022-2024, Microsynth, libracore and contributors
+# Copyright (c) 2022-2026, Microsynth, libracore and contributors
 # For license information, please see license.txt
 
 from __future__ import unicode_literals
@@ -11,8 +11,12 @@ from frappe.core.doctype.user.user import test_password_strength
 from frappe.utils.password import get_decrypted_password, set_encrypted_password
 
 class Signature(Document):
-    @frappe.whitelist()
+    @frappe.whitelist(methods=["POST"])
     def change_approval_password(self, new_pw, retype_new_pw, old_pw=None):
+        # check document access  (note: API)
+        if not self.has_permission('write'):
+            frappe.throw( _("Not permitted"), frappe.PermissionError)
+            
         # compare new PWs
         if new_pw != retype_new_pw:
             return {'error': _("The new passwords differ. Please try again.")}
@@ -45,7 +49,7 @@ class Signature(Document):
         return {'success': True}
 
 
-    @frappe.whitelist()
+    @frappe.whitelist(methods=["POST"])
     def reset_approval_password(self, resetting_user):
         if resetting_user != frappe.session.user:
             frappe.throw(f"{resetting_user=} != {frappe.session.user=}. Please tell the IT App group how you did this.")
@@ -63,10 +67,10 @@ def user_has_role(user, role):
     role_matches = frappe.db.sql("""
         SELECT `parent`, `role`
         FROM `tabHas Role`
-        WHERE `parent` = "{user}"
-          AND `role` = "{role}"
+        WHERE `parent` = %(user)s
+          AND `role` = %(role)s
           AND `parenttype` = "User";
-        """.format(user=user, role=role), as_dict=True)
+        """, {'user': user, 'role': role}, as_dict=True)
 
     if len(role_matches) > 0:
         return True
@@ -74,8 +78,10 @@ def user_has_role(user, role):
         return False
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def is_password_approval_password(user, password):
+    if user != frappe.session.user:
+        frappe.throw(f"{resetting_user=} != {frappe.session.user=}. Please tell the IT App group how you did that.")
     approval_pw = get_decrypted_password("Signature", user, "approval_password", False)
     if password == approval_pw:
         return True

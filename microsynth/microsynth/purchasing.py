@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2024, Microsynth
+# Copyright (c) 2024-2026, Microsynth
 # For license information, please see license.txt
 # For more details, refer to https://github.com/Microsynth/erp-microsynth/
 
@@ -404,7 +404,7 @@ def create_po_document_for_items(material_request_rows, total_quantity_by_item_c
     return po_doc, used_supplier_quotations, purchase_warnings
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_po_from_open_mr(filters):
     """
     create_po_from_open_mr
@@ -535,12 +535,14 @@ def is_already_assigned(dt, dn):
         return False
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def book_as_deposit(purchase_invoice_id):
     """
     bench execute microsynth.microsynth.purchasing.assign_purchase_invoices --kwargs "{'purchase_invoice_id': 'PI-2500612'}"
     """
     pi_doc = frappe.get_doc("Purchase Invoice", purchase_invoice_id)
+    if not pi_doc.has_permission('read'):
+        frappe.throw( _("Not permitted"), frappe.PermissionError)
     jv = frappe.get_doc({
         'doctype': 'Journal Entry',
         'posting_date': datetime.now(),
@@ -575,7 +577,7 @@ def book_as_deposit(purchase_invoice_id):
     return jv.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_approval_request(assign_to, dt, dn):
     if not assign_to:
         frappe.throw(f"Please set an Approver before sending the {dt} {dn} for approval.")
@@ -609,7 +611,7 @@ def create_approval_request(assign_to, dt, dn):
         return False
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reassign_purchase_invoice(assign_to, dt, dn):
     if not is_already_assigned(dt, dn):
         frappe.throw(f"{dt} {dn} is not already assigned. Unable to reassign.")
@@ -1667,7 +1669,7 @@ def validate_unique_bill_no(doc):
     return
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def supplier_change_fetches(supplier_id, company):
     """
     bench execute microsynth.microsynth.purchasing.supplier_change_fetches --kwargs "{'supplier_id': 'S-00003', 'company': 'Microsynth AG'}"
@@ -1703,11 +1705,17 @@ def supplier_change_fetches(supplier_id, company):
             'default_approver': supplier_doc.default_approver}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def decrypt_access_password(cdn):
     """
     Decrypt access password
     """
+    
+    # check access permission: only provide decrypted password if the session has access to the document (note: API available)
+    supplier = frappe.get_value("Supplier Shop", cdn, 'parent')
+    if not frappe.has_permission('Supplier', 'read', supplier):
+        frappe.throw( _("Not permitted"), frappe.PermissionError)
+        
     password = get_decrypted_password("Supplier Shop", cdn, "password", False)
     if not password:
         return {'password': password, 'warning': "Please set a password and save the Supplier before using the button 'Copy password'."}
@@ -1718,7 +1726,7 @@ def decrypt_access_password(cdn):
         return {'password': password, 'warning': None}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def check_supplier_shop_password(password):
     """
     bench execute microsynth.microsynth.purchasing.check_supplier_shop_password --kwargs "{'new_password': 'microsynth-1'}"
@@ -1759,7 +1767,7 @@ def mark_purchase_invoices_of_payment_propsals_as_proposed(payment_proposal_ids)
         mark_purchase_invoices_as_proposed(pp_id)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_set_batch_items(purchase_receipt):
     purchase_receipt_doc = frappe.get_doc("Purchase Receipt", purchase_receipt)
     batch_items = []
@@ -1792,7 +1800,7 @@ def get_set_batch_items(purchase_receipt):
     return batch_items, warnings
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_batches_and_assign(purchase_receipt, batch_data):
     batch_data = json.loads(batch_data) if isinstance(batch_data, str) else batch_data
     purchase_receipt_doc = frappe.get_doc("Purchase Receipt", purchase_receipt)
@@ -2001,7 +2009,7 @@ def payment_proposal_after_insert(payment_proposal, event):
         payment_proposal.save()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def has_available_advances(purchase_invoice_id):
     """
     Returns true if there are advances available for the given Purchase Invoice ID or the given Purchase Invoice ID is an advance itself.
@@ -2020,7 +2028,7 @@ def has_available_advances(purchase_invoice_id):
         return False
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_purchasing_items(item_name_part=None, material_code=None, supplier_name=None, supplier_part_no=None, company=None):
     """
     bench execute microsynth.microsynth.purchasing.get_purchasing_items --kwargs "{'supplier_part_no': '78205.10', 'company': 'Microsynth AG'}"
@@ -2233,7 +2241,7 @@ def validate_material_request(doc, event=None):
     validate_purchasing_substitute_status(doc)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_material_request(item_code, qty, schedule_date, company, item_name=None, rate=0, currency=None, comment=None, supplier=None, requested_by=None):
     if not (item_code and qty and schedule_date and company):
         frappe.throw("Required parameters missing")
@@ -2516,7 +2524,7 @@ def create_material_request_drafts_from_stock_overview(company="Microsynth AG", 
             frappe.set_user(previous_user)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_mr_from_item_request(item_request_id, item):
     """
     Create a Material Request from an Item Request.
@@ -2538,7 +2546,7 @@ def create_mr_from_item_request(item_request_id, item):
         frappe.throw(f"Error creating Material Request from Item Request {item_request_id}: {err}")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def check_unbatched_items(item_codes):
     """
     Returns a list of item codes where:
@@ -2581,7 +2589,7 @@ def check_unbatched_items(item_codes):
     return items_to_confirm
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_inbound_freight_item():
     """
     Returns the Item Code for the Inbound Freight Item.
@@ -2592,7 +2600,7 @@ def get_inbound_freight_item():
     return item_code
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_purchase_tax_template(supplier, company, category="Material"):
     """
     Get the purchase tax template for a specific supplier and company.
@@ -2637,7 +2645,7 @@ def get_purchase_tax_template(supplier, company, category="Material"):
         # print(f"DEBUG: No purchase tax template found for Supplier {supplier} in Country {supplier_country}: {eu_pattern=}, {tax_matrix_entries=}, {category=}.")
     return None
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def check_po_item_prices(purchase_order_name):
     """
     Return suggested item prices to add or update based on PO data.
@@ -2714,7 +2722,7 @@ def check_po_item_prices(purchase_order_name):
     return {"status": "ok", "adds": add_list, "updates": update_list}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def apply_item_price_changes(price_list, adds, updates):
     """
     Apply user-approved Add and Update operations on Item Prices.
@@ -2765,7 +2773,7 @@ def apply_item_price_changes(price_list, adds, updates):
     return {"status": "done"}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_location_path_string(location_name):
     """
     Return the human-readable Location path for a given Location.
@@ -2829,7 +2837,7 @@ def get_location_path_string(location_name):
     return path_str
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def add_location_to_item(item, location):
     """
     Adds a row to the Table MultiSelect 'storage_locations' using child DocType 'Location Link'.
@@ -2848,7 +2856,7 @@ def add_location_to_item(item, location):
     doc.save(ignore_permissions=True)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def delete_locations_from_item(item, locations):
     """Remove selected Item assignments without deleting the Location documents."""
     if isinstance(locations, str):
@@ -2868,7 +2876,7 @@ def delete_locations_from_item(item, locations):
         doc.save(ignore_permissions=True)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def check_existing_supplier(supplier_name):
     supplier = frappe.db.get_value("Supplier", {"supplier_name": supplier_name}, "name")
     return {
@@ -2877,7 +2885,7 @@ def check_existing_supplier(supplier_name):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_supplier(data):
     # ensure JSON string is converted to dict
     if isinstance(data, str):
@@ -2961,7 +2969,7 @@ def create_supplier(data):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def link_items_symmetrically(item_a, item_b):
     """
     Create symmetric links:
@@ -2991,7 +2999,7 @@ def link_items_symmetrically(item_a, item_b):
     return True
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_items_using_supplier(supplier):
     """
     Returns list of enabled Items that have this supplier in the Item Supplier table.
@@ -3012,7 +3020,7 @@ def get_items_using_supplier(supplier):
     """, {"supplier": supplier}, as_dict=True)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_open_purchase_invoices(supplier):
     """
     Return open submitted Purchase Invoices of a supplier that may still land on future Payment Proposals.
@@ -3043,7 +3051,7 @@ def get_open_purchase_invoices(supplier):
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def exclude_purchase_invoices_from_future_payment_proposals(purchase_invoices):
     """
     Set is_proposed = 1 for a list of Purchase Invoices to exclude them from future Payment Proposals.
@@ -3093,7 +3101,7 @@ def exclude_purchase_invoices_from_future_payment_proposals(purchase_invoices):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_purchasing_price_context(item_code):
     """
     Returns the purchasing price context for the given Item Code.
@@ -3167,7 +3175,7 @@ def get_purchasing_price_context(item_code):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def add_or_update_item_price(item_code, price_list, min_qty, uom, price_list_rate):
     """
     Add or update an Item Price with:

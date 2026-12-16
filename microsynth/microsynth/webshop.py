@@ -23,7 +23,8 @@ from microsynth.microsynth.utils import (
     get_margin_from_customer,
     to_bool,
     update_address_links_from_contact,
-    send_email_from_template
+    send_email_from_template,
+    user_has_role
 )
 from microsynth.microsynth.quotation import find_quotation_item
 from microsynth.microsynth.taxes import find_dated_tax_template
@@ -609,6 +610,10 @@ def create_update_address(address=None, client="webshop"):
     """
     This function will create or update an address
     """
+    
+    # role access protection (note: API exposed)
+    if not has_role(frappe.session.user, "Sales User"):
+        return {'success': False, 'message': "Failed to create or update address", 'internal_message': "Invalid permission level/role for this session"}
     if not address:
         return {'success': False, 'internal_message': "Address missing", 'message': "Failed to create or update address"}
     if type(address) == str:
@@ -638,6 +643,11 @@ def get_user_details(person_id, client="webshop"):
     """
     From a user (AspNetUser), get customer data
     """
+    
+    # role access protection (note: API exposed)
+    if not has_role(frappe.session.user, "Sales User"):
+        return {'success': False, 'message': "Failed to get user details", 'internal_message': "Invalid permission level/role for this session"}
+
     # get contact
     contact = frappe.get_doc("Contact", person_id)
     if not contact:
@@ -1989,6 +1999,11 @@ def update_address_gps(person_id, gps_lat, gps_long, client="webshop"):
     """
     Update address GPS data
     """
+    
+    # role access protection (note: API exposed)
+    if not has_role(frappe.session.user, "Sales User"):
+        return {'success': False, 'message': "Failed to update GPS data", 'internal_message': "Invalid permission level/role for this session"}
+
     if frappe.db.exists("Address", person_id):
         address = frappe.get_doc("Address", person_id)
         address.geo_lat = float(gps_lat)
