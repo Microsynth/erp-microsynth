@@ -615,6 +615,7 @@ async function open_correct_stock_dialog(frm) {
 
     var d = new frappe.ui.Dialog({
         'title': __("Correct Stock"),
+        'size': 'extra-large',
         'fields': [
             {
                 fieldname: "warehouse",
@@ -652,7 +653,7 @@ async function open_correct_stock_dialog(frm) {
                         fieldtype: "Data",
                         label: __("Batch"),
                         in_list_view: 1,
-                        columns: 2,
+                        columns: 3,
                         reqd: 1
                     },
                     {
@@ -676,7 +677,7 @@ async function open_correct_stock_dialog(frm) {
                         label: __("Current Qty"),
                         read_only: 1,
                         in_list_view: 1,
-                        columns: 2
+                        columns: 1
                     },
                     {
                         fieldname: "new_qty",
