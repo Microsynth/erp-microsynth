@@ -232,6 +232,13 @@ def get_data():
                         "label": _("Competency Matrix"),
                         "description": _("Competency Matrix"),
                         "is_query_report": True
+                    },
+                    {
+                        "type": "report",
+                        "name": "Training Needs",
+                        "label": _("Training Needs"),
+                        "description": _("Training Needs"),
+                        "is_query_report": True
                     }
             ]
         },
