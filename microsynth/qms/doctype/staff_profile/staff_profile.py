@@ -13,8 +13,14 @@ from frappe.model.document import Document
 from frappe.utils import cint, nowdate, now_datetime
 
 from microsynth.qms.doctype.competency_assignment.competency_assignment import (
+    _get_submitted_competency_instructions,
     get_competency_requirement_details,
     update_competency_assignments_for_trainee,
+)
+from microsynth.qms.doctype.competency_instruction.competency_instruction import (
+    carry_over_instruction,
+    get_linked_instruction_for_assignment,
+    instruction_must_be_renewed,
 )
 from microsynth.qms.doctype.staff_profile_template.staff_profile_template import (
     _get_validated_staff_profile_template,
@@ -26,7 +32,9 @@ from microsynth.qms.versioning import get_newer_active_versions, get_next_suffix
 
 class StaffProfile(Document):
     def validate(self):
-        _throw_if_invalid_competency_versions(self.competencies)
+        # Automatic updates may leave other outdated rows untouched until their new version is submitted.
+        if not self.flags.ignore_invalid_competency_versions:
+            _throw_if_invalid_competency_versions(self.competencies)
 
     def before_submit(self):
         self.status = "To Sign"
@@ -259,6 +267,21 @@ def create_new_version(docname):
         frappe.throw(
             _("A new Staff Profile version can only be created from a submitted profile in status Valid.")
         )
+    new_doc = _build_new_staff_profile_version(current_doc)
+    source_rows = list(current_doc.competencies or [])
+    new_doc.insert()
+    # copy_doc keeps the row order, so source and new rows can be paired by position.
+    _carry_over_instructions(new_doc.employee, zip(source_rows, new_doc.competencies or []))
+    frappe.db.commit()
+    return {"name": new_doc.name}
+
+
+def _build_new_staff_profile_version(current_doc):
+    """
+    Return an unsaved draft copy of current_doc named as its next version (e.g. SP-26.0001-2).
+    Signatures and instruction links are reset; invalid Competency versions are replaced by their latest Valid version.
+    """
+    docname = current_doc.name
     base_name, current_suffix, available_versions = get_versioned_documents("Staff Profile", docname)
     newer_versions = get_newer_active_versions(available_versions, current_suffix)
 
@@ -306,9 +329,206 @@ def create_new_version(docname):
     new_doc.modified_by = None
     new_doc.flags.name_set = True
     _replace_invalid_competency_versions(new_doc)
-    new_doc.insert()
-    frappe.db.commit()
-    return {"name": new_doc.name}
+    return new_doc
+
+
+def _get_source_instruction(source_row, employee):
+    """
+    Return the Competency Instruction to copy for source_row: the one linked to the row itself or,
+    as fallback, the newest submitted instruction of this employee for the same Competency version.
+    """
+    linked_instruction = get_linked_instruction_for_assignment(source_row.name) if source_row.name else None
+    if linked_instruction:
+        return linked_instruction
+    instructions = _get_submitted_competency_instructions(source_row.competency, employee)
+    if not instructions:
+        return None
+    return max(instructions, key=lambda row: (str(row.get("date") or ""), row.get("name") or "")).get("name")
+
+
+def _carry_over_instructions(employee, row_pairs):
+    """
+    Copy the instruction of each source row to its target row on a new or updated Staff Profile.
+
+    :param row_pairs: iterable of (source_row, target_row); target rows must already be saved (have a name)
+    :return: Competencies of target rows that need a new instruction because instruction-relevant requirements changed
+    """
+    competencies_requiring_new_instruction = []
+    for source_row, target_row in row_pairs:
+        if not source_row.competency or not target_row.competency or not target_row.name:
+            continue
+        source_instruction = _get_source_instruction(source_row, employee)
+        if not source_instruction:
+            continue
+        if instruction_must_be_renewed(source_row.competency, target_row.competency):
+            competencies_requiring_new_instruction.append(target_row.competency)
+            continue
+        copied_instruction = carry_over_instruction(source_instruction, target_row.name)
+        if copied_instruction:
+            target_row.competency_instruction = copied_instruction
+    return competencies_requiring_new_instruction
+
+
+def _get_current_draft_staff_profile(employee):
+    """Return the name of the newest Staff Profile draft of the employee, if any."""
+    drafts = frappe.get_all(
+        "Staff Profile",
+        filters={"employee": employee, "docstatus": 0},
+        fields=["name", "status"],
+        order_by="creation desc",
+    )
+    return next((row.get("name") for row in drafts if row.get("status") in (None, "", "Draft")), None)
+
+
+def _get_current_submitted_staff_profile(employee):
+    """Return the newest submitted Staff Profile in status Valid or To Sign (a To Sign profile usually supersedes the Valid one)."""
+    profiles = frappe.get_all(
+        "Staff Profile",
+        filters={"employee": employee, "docstatus": 1, "status": ["in", ["Valid", "To Sign"]]},
+        fields=["name"],
+        order_by="creation desc",
+        limit=1,
+    )
+    return profiles[0].get("name") if profiles else None
+
+
+def assign_new_competency_version(competency_name):
+    """
+    Assign a newly submitted Competency version as Planned to all employees whose current Staff Profiles
+    contain a previous version. The current draft is updated or if not existent, a new draft version is created.
+
+    Called from Competency.on_submit after the previous versions were set to Invalid.
+    """
+    _base_name, current_suffix, versions = get_versioned_documents("Competency", competency_name)
+    previous_versions = [name for suffix, name, status, docstatus in versions if suffix < current_suffix]
+    if not previous_versions:
+        return
+    assignments_of_previous_versions = frappe.get_all(
+        "Competency Assignment",
+        filters={
+            "parenttype": "Staff Profile",
+            "parentfield": "competencies",
+            "competency": ["in", previous_versions],
+        },
+        fields=["parent"],
+    )
+    profile_names = sorted({row.get("parent") for row in assignments_of_previous_versions if row.get("parent")})
+    if not profile_names:
+        return
+    profiles = frappe.get_all(
+        "Staff Profile",
+        filters={"name": ["in", profile_names], "docstatus": ["!=", 2]},
+        fields=["employee", "status"],
+    )
+    # Archived profiles are history; only Draft, To Sign and Valid profiles count as current.
+    employees = sorted({
+        row.get("employee") for row in profiles
+        if row.get("employee") and row.get("status") not in ("Archived", "Cancelled")
+    })
+    for employee in employees:
+        # A failure for one employee must neither block the others nor the Competency submit.
+        frappe.db.savepoint("assign_competency_version")
+        try:
+            _assign_competency_version_to_employee(employee, competency_name, previous_versions)
+        except Exception:
+            frappe.db.rollback(save_point="assign_competency_version")
+            frappe.log_error(
+                title="Competency version assignment failed",
+                message=f"Competency: {competency_name}\nEmployee: {employee}\n{frappe.get_traceback()}",
+            )
+
+
+def _assign_competency_version_to_employee(employee, competency_name, previous_versions):
+    """
+    Put competency_name instead of its previous versions into the current Staff Profile draft of the employee.
+
+    - Existing draft: only the rows of previous versions are replaced; a draft without such rows is left unchanged.
+    - No draft: a new draft version of the newest submitted profile is created (a new Job Profile).
+    Afterwards, instructions are carried over where allowed and a comment is added to the draft.
+    """
+    draft_name = _get_current_draft_staff_profile(employee)
+    if draft_name:
+        profile = frappe.get_doc("Staff Profile", draft_name)
+        # Only the replaced rows are paired, so instructions are only carried over for them.
+        row_pairs = _replace_competency_rows(profile, competency_name, previous_versions)
+        if not row_pairs:
+            return
+        # Other rows may still link Invalid versions whose successor is not submitted yet.
+        profile.flags.ignore_invalid_competency_versions = True
+        profile.save(ignore_permissions=True)
+    else:
+        source_name = _get_current_submitted_staff_profile(employee)
+        if not source_name:
+            return
+        source = frappe.get_doc("Staff Profile", source_name)
+        source_rows = list(source.competencies or [])
+        profile = _build_new_staff_profile_version(source)
+        # All rows are paired because every row of a new Job Profile needs its instruction carried over.
+        row_pairs = list(zip(source_rows, profile.competencies or []))
+        title = frappe.db.get_value("Competency", competency_name, "title")
+        for source_row, target_row in row_pairs:
+            if source_row.competency in previous_versions:
+                target_row.competency = competency_name
+                target_row.competency_title = title
+                target_row.status = "Planned"
+                target_row.competency_achieved_on = None
+                target_row.competency_instruction = ""
+        profile.flags.ignore_invalid_competency_versions = True
+        profile.insert(ignore_permissions=True)
+        profile.add_comment(
+            "Comment",
+            _("Automatically created from Staff Profile {0} because the new Competency version {1} was submitted.").format(
+                source_name, competency_name
+            ),
+        )
+
+    replaced_row_pairs = [
+        (source_row, target_row) for source_row, target_row in row_pairs
+        if target_row.competency == competency_name and source_row.competency in previous_versions
+    ]
+    competencies_requiring_new_instruction = _carry_over_instructions(employee, row_pairs)
+    message = _("Competency {0} was replaced by the new version {1} with status Planned.").format(
+        ", ".join(sorted({source_row.competency for source_row, target_row in replaced_row_pairs})), competency_name
+    )
+    if competency_name in competencies_requiring_new_instruction:
+        message += " " + _(
+            "A new Competency Instruction is required because the Prerequisite Types, the linked QM Documents or the linked Trainings changed."
+        )
+    profile.add_comment("Comment", message)
+
+
+def _replace_competency_rows(profile, competency_name, previous_versions):
+    """
+    Replace rows of previous versions in profile by new Planned rows of competency_name (keeping role, level, remarks).
+
+    New rows instead of edited rows are needed because instructions are linked to the row name and would
+    otherwise count as evidence for the new version. The new rows get their names when the profile is saved.
+
+    :return: list of (old_row, new_row); empty if the profile contains no previous version
+    """
+    original_rows = list(profile.competencies or [])
+    if not any(row.competency in previous_versions for row in original_rows):
+        return []
+    title = frappe.db.get_value("Competency", competency_name, "title")
+    row_pairs = []
+    # Rebuild the table to keep the original row order.
+    profile.set("competencies", [])
+    for row in original_rows:
+        if row.competency not in previous_versions:
+            profile.append("competencies", row)
+            continue
+        new_row = profile.append("competencies", {
+            "competency": competency_name,
+            "competency_title": title,
+            "status": "Planned",
+            "responsibility_role": row.responsibility_role,
+            "level": row.level,
+            "remarks": row.remarks,
+        })
+        row_pairs.append((row, new_row))
+    for idx, row in enumerate(profile.competencies, start=1):
+        row.idx = idx
+    return row_pairs
 
 
 @frappe.whitelist()
@@ -882,6 +1102,7 @@ def import_staff_profiles_from_legacy_competency_export(file_path, expected_line
                     "competency_assignment": assignment_name,
                     "remarks": instruction_visa,
                 })
+                instruction_doc.flags.ignore_instructor_authorization = True
                 instruction_doc.insert(ignore_permissions=True)
                 instruction_doc.submit()
                 imported_instructions.append(instruction_doc.name)

@@ -155,6 +155,13 @@ class TestCompetency(unittest.TestCase):
 				competency.Competency.before_submit(draft)
 		self.assertEqual(draft.status, "Draft")
 
+	def test_submitted_version_is_assigned_after_previous_versions_are_invalidated(self):
+		calls = []
+		with patch.object(competency, "invalidate_previous_versions", side_effect=lambda name: calls.append("invalidate")), \
+				patch.object(competency, "assign_new_competency_version", side_effect=lambda name: calls.append("assign")):
+			competency.Competency.on_submit(SimpleNamespace(name="COMP-0001-1"))
+		self.assertEqual(calls, ["invalidate", "assign"])
+
 	def test_newest_draft_can_be_submitted_despite_cancelled_newer_version(self):
 		versions = ("COMP-0001", 1, [(1, "COMP-0001-1", "Draft", 0), (2, "COMP-0001-2", "Invalid", 2)])
 		draft = SimpleNamespace(name="COMP-0001-1", status="Draft")

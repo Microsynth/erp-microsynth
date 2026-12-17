@@ -12,6 +12,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from microsynth.qms.doctype.qm_document.qm_document import get_valid_version
+from microsynth.qms.doctype.staff_profile.staff_profile import assign_new_competency_version
 from microsynth.qms.versioning import get_newer_active_versions, get_next_suffix, get_versioned_documents, split_versioned_name
 
 
@@ -41,6 +42,8 @@ class Competency(Document):
 
     def on_submit(self):
         invalidate_previous_versions(self.name)
+        # Must run after the invalidation so new Staff Profile drafts replace the now Invalid versions.
+        assign_new_competency_version(self.name)
 
     def on_cancel(self):
         self.status = "Invalid"

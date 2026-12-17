@@ -296,7 +296,18 @@ function open_competency_instruction_dialog(frm, cdt, cdn) {
                 });
                 return;
             }
-            confirm_instruction_creation_if_optional(frm, row);
+            // The server throws an explanatory message if the current user may not confirm this instruction.
+            frappe.call({
+                'method': 'microsynth.qms.doctype.competency_instruction.competency_instruction.check_instruction_authorization',
+                'args': {
+                    'competency_assignment': row.name
+                },
+                'callback': function(authorization) {
+                    if (authorization.message) {
+                        confirm_instruction_creation_if_optional(frm, row);
+                    }
+                }
+            });
         }
     });
 }
@@ -383,7 +394,8 @@ function show_instruction_prompt(trainee_default, row, frm) {
                     label: __('Instructor'),
                     options: 'User',
                     reqd: 1,
-                    default: frappe.session.user
+                    default: frappe.session.user,
+                    read_only: 1
                 },
                 {
                     fieldname: 'date',
@@ -423,7 +435,6 @@ function show_instruction_prompt(trainee_default, row, frm) {
                 frappe.call({
                     'method': 'microsynth.qms.doctype.competency_instruction.competency_instruction.create_and_submit_instruction',
                     'args': {
-                        'instructor': values.instructor,
                         'date': values.date,
                         'trainee': values.trainee,
                         'competency_assignment': row.name,

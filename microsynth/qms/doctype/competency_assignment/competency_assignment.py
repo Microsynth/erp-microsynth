@@ -68,14 +68,26 @@ def _get_signed_qm_training_records(trainee, qm_document_name):
     )
 
 
-def _get_passed_training_courses(trainee, training_template_name):
+def _is_training_course_expired(course, on_date=None):
+    """A course is valid up to and including its expiry date; a course without expiry date never expires."""
+    # Imported locally because the competency_matrix tests only load the function definitions of this module.
+    from frappe.utils import getdate, nowdate
+
+    expiry_date = course.get("expiry_date")
+    return bool(expiry_date) and getdate(expiry_date) < getdate(on_date or nowdate())
+
+
+def _get_passed_training_courses(trainee, training_template_name, include_expired=False):
+    """Return submitted QM Training Courses of the template that the trainee (User) passed; expired ones only if include_expired."""
     if not trainee or not training_template_name:
         return []
     courses = frappe.get_all(
         "QM Training Course",
         filters={"training_template": training_template_name, "docstatus": 1},
-        fields=["name", "training_template", "date", "int_ext", "internal_trainer", "external_trainer"],
+        fields=["name", "training_template", "date", "expiry_date", "int_ext", "internal_trainer", "external_trainer"],
     )
+    if not include_expired:
+        courses = [course for course in courses if not _is_training_course_expired(course)]
     course_names = [course.get("name") for course in courses]
     if not course_names:
         return []
@@ -169,7 +181,7 @@ def get_competency_requirement_details(competency_name, trainee, employee=None):
             courses = _get_passed_training_courses(trainee, template)
             details["courses"].extend(courses)
             if not courses:
-                missing.append(_(f"Create and submit a QM Training Course for QM Training Template {template} and ensure that the Employee completes it with outcome Passed."))
+                missing.append(_(f"Create and submit a QM Training Course for QM Training Template {template} and ensure that the Employee completes it with outcome Passed. Expired QM Training Courses do not count."))
     # A document/course may satisfy more than one linked reference.
     for key in ("instructions", "courses", "records"):
         details[key] = list({row.get("name"): row for row in details[key]}.values())

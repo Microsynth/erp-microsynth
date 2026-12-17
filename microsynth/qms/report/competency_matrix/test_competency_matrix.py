@@ -118,7 +118,7 @@ class TestCompetencyMatrix(unittest.TestCase):
     def test_instruction_required_not_implicitly_achieved(self):
         self.require("On-the-Job Instruction")
         self.assertFalse(self.functions["_competency_requirements_met"](self.competency.name, "trainee"))
-        self.assertIn("Competency Instruction", self.html(self.details()))
+        self.assertIn("confirm Instruction for this Competency", self.html(self.details()))
 
     def test_instruction_reused_for_same_employee_and_exact_competency(self):
         self.require("On-the-Job Instruction")
@@ -204,7 +204,7 @@ class TestCompetencyMatrix(unittest.TestCase):
         self.assignment.status = "Achieved"
         html = self.html(self.details())
         self.assertIn("Data inconsistency", html)
-        self.assertIn("submitted instruction", html)
+        self.assertIn("confirm Instruction for this Competency", html)
         self.assertEqual("Achieved", self.assignment.status)
         self.instruction()
         self.assignment.status = "Planned"
@@ -226,7 +226,7 @@ class TestCompetencyMatrix(unittest.TestCase):
             self.add("Competency", name=name, status=status, docstatus=docstatus)
         html = self.html(self.details())
         self.assertIn("This Competency is Invalid", html)
-        self.assertIn("A newer submitted, Valid version is available", html)
+        self.assertIn("A newer submitted, Valid version of this Competency is available", html)
         self.assertIn('href="/desk#Form/Competency/COMP-1-10"', html)
         self.assertNotIn("not supported by submitted evidence", html)
         self.assertEqual("Achieved", self.assignment.status)
