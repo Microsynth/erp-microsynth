@@ -2897,24 +2897,23 @@ def force_cancel(dt, dn):
 
     It will only work from docstatus 0/Draft, because valid documents might need actions on cancel (GL Entry, ...)
     """
+    frappe.db.savepoint("force_cancel")
     try:
         # check if this doctype has a status field
         meta = frappe.get_meta(dt)
-        if meta.has_field('status'):
-            status_update = """, `status` = "Cancelled" """
-            set_record_cancelled(dt, dn, status_update=status_update, key="name")
-        else:
-            set_record_cancelled(dt, dn, status_update="", key="name")
+        set_record_cancelled(dt, dn, update_status=meta.has_field('status'), key="name")
 
         # recurse into child tables
         for f in meta.fields:
             if f.fieldtype == "Table":
-                set_record_cancelled(f.options, dn, status_update="", key="parent", parent_dt=dt)
+                set_record_cancelled(f.options, dn, key="parent", parent_dt=dt)
 
-        frappe.db.commit()
     except Exception as err:
-        frappe.log_error(message=err, title="Force cancel failed on {dt}:{dn}".format(dt=dt, dn=dn) )
+        frappe.db.rollback(save_point="force_cancel")
+        frappe.log_error(message=err, title="Force cancel failed on {dt}:{dn}".format(dt=dt, dn=dn), defer_insert=True)
+        raise
     else:
+        frappe.db.commit()
         # TODO: If dn has not docstatus 0, it will not be set to docstatus 2, but will be commented:
         new_comment = frappe.get_doc({
             'doctype': 'Comment',
@@ -2929,23 +2928,24 @@ def force_cancel(dt, dn):
     return
 
 
-def set_record_cancelled(dt, dn, status_update="", key="name", parent_dt=None):
+def set_record_cancelled(dt, dn, update_status=False, key="name", parent_dt=None):
     if not frappe.db.exists("DocType", dt):
         frappe.throw( _("Invalid DocType") )
-    if not frappe.get_meta(dt).has_field(key) and key not in ["_assign", "owner", "name", "docstatus", "creation", "modified", "modified_by"]:
+    if not frappe.get_meta(dt).has_field(key) and key not in ["_assign", "owner", "name", "parent", "docstatus", "creation", "modified", "modified_by"]:
         frappe.throw( _("Invalid key") )
+    status_clause = ", `status` = %(status)s" if update_status else ""
     sql_query = f"""
         UPDATE `tab{dt}`
         SET
             `docstatus` = 2
-            %(status)s
+            {status_clause}
         WHERE
             `{key}` = %(dn)s
             AND `docstatus` = 0
     """
     if parent_dt:
         sql_query += """ AND `parenttype` = %(parent_dt)s """
-    frappe.db.sql(sql_query, {'dn': dn, 'status': status_update,'parent_dt': parent_dt} )
+    frappe.db.sql(sql_query, {'dn': dn, 'status': 'Cancelled', 'parent_dt': parent_dt} )
     return
 
 
