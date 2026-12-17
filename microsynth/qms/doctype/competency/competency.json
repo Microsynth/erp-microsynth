@@ -1,4 +1,5 @@
 {
+ "actions": [],
  "autoname": "naming_series:",
  "creation": "2026-10-02 15:32:08.815151",
  "doctype": "DocType",
@@ -13,6 +14,7 @@
   "amended_from",
   "section_break_6",
   "description",
+  "qualified_assessors",
   "references_section",
   "departments",
   "qm_documents",
@@ -106,10 +108,18 @@
    "fieldtype": "Table",
    "label": "Trainings",
    "options": "QM Training Template Link"
+  },
+  {
+   "description": "Optional person(s) apart from the person the employee reports to (PV) that are qualified to confirm instructions for this competency",
+   "fieldname": "qualified_assessors",
+   "fieldtype": "Table",
+   "label": "Additional Qualified Assessors",
+   "options": "Employee Link"
   }
  ],
  "is_submittable": 1,
- "modified": "2026-10-13 11:59:06.687339",
+ "links": [],
+ "modified": "2026-12-17 16:12:39.290986",
  "modified_by": "jens.petermann@microsynth.ch",
  "module": "QMS",
  "name": "Competency",
@@ -171,9 +181,11 @@
    "write": 1
   }
  ],
+ "row_format": "Dynamic",
  "search_fields": "title",
  "sort_field": "modified",
  "sort_order": "DESC",
+ "states": [],
  "title_field": "title",
  "track_changes": 1
 }
