@@ -252,7 +252,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Reporting",
-   "link_count": 6,
+   "link_count": 7,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -295,7 +295,6 @@
    "link_to": "Territory Sales Manager Mismatches",
    "link_type": "Report",
    "onboard": 0,
-   "report_ref_doctype": "Customer",
    "type": "Link"
   },
   {
@@ -329,8 +328,8 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-02 11:03:49.801533",
- "modified_by": "jens.petermann@microsynth.ch",
+ "modified": "2026-12-17 13:35:58.326498",
+ "modified_by": "Administrator",
  "module": "Microsynth",
  "name": "Sales",
  "number_cards": [],
