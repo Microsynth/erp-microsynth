@@ -115,35 +115,6 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Administration",
-   "link_count": 2,
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Card Break"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Invoice Entry",
-   "link_count": 0,
-   "link_to": "invoice_entry",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Approval Manager",
-   "link_count": 0,
-   "link_to": "approval-manager",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
    "label": "Creditor Accounting ",
    "link_count": 4,
    "link_type": "DocType",
@@ -189,10 +160,49 @@
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Administration",
+   "link_count": 3,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Invoice Entry",
+   "link_count": 0,
+   "link_to": "invoice_entry",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Approval Manager",
+   "link_count": 0,
+   "link_to": "approval-manager",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Accounts Payable Summary",
+   "link_count": 0,
+   "link_to": "Accounts Payable Summary",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-08-14 17:05:50.579945",
- "modified_by": "rolf.suter@microsynth.ch",
+ "modified": "2026-12-17 14:20:04.106194",
+ "modified_by": "Administrator",
  "module": "Microsynth",
  "name": "Purchasing",
  "number_cards": [],
@@ -201,7 +211,7 @@
  "public": 1,
  "quick_lists": [],
  "roles": [],
- "sequence_id": 37.0,
+ "sequence_id": 6.0,
  "shortcuts": [],
  "title": "Purchasing"
 }

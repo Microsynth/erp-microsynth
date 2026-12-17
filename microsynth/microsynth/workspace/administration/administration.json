@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\":\"ah5TKLuh3b\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Administration</span>\",\"col\":12}},{\"id\":\"huxkEa7bic\",\"type\":\"card\",\"data\":{\"card_name\":\"Orders\",\"col\":4}},{\"id\":\"fjqNY6g7-r\",\"type\":\"card\",\"data\":{\"card_name\":\"Customer Credits\",\"col\":4}},{\"id\":\"GMV2DclF7L\",\"type\":\"card\",\"data\":{\"card_name\":\"Invoicing\",\"col\":4}},{\"id\":\"L9mspjjq9N\",\"type\":\"card\",\"data\":{\"card_name\":\"Shipping\",\"col\":4}},{\"id\":\"JGiOdriJxu\",\"type\":\"card\",\"data\":{\"card_name\":\"Accounting\",\"col\":4}},{\"id\":\"8HnODnIcUX\",\"type\":\"card\",\"data\":{\"card_name\":\"Taxes\",\"col\":4}},{\"id\":\"XoiT6VbKWb\",\"type\":\"card\",\"data\":{\"card_name\":\"Export\",\"col\":4}},{\"id\":\"Qcav1ghlFC\",\"type\":\"card\",\"data\":{\"card_name\":\"Reporting\",\"col\":4}}]",
+ "content": "[{\"id\":\"ah5TKLuh3b\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Administration</span>\",\"col\":12}},{\"id\":\"huxkEa7bic\",\"type\":\"card\",\"data\":{\"card_name\":\"Orders\",\"col\":4}},{\"id\":\"fjqNY6g7-r\",\"type\":\"card\",\"data\":{\"card_name\":\"Customer Credits\",\"col\":4}},{\"id\":\"GMV2DclF7L\",\"type\":\"card\",\"data\":{\"card_name\":\"Invoicing\",\"col\":4}},{\"id\":\"L9mspjjq9N\",\"type\":\"card\",\"data\":{\"card_name\":\"Shipping\",\"col\":4}},{\"id\":\"JGiOdriJxu\",\"type\":\"card\",\"data\":{\"card_name\":\"Accounting\",\"col\":4}},{\"id\":\"Qcav1ghlFC\",\"type\":\"card\",\"data\":{\"card_name\":\"Reporting\",\"col\":4}},{\"id\":\"iRGo6CFB4h\",\"type\":\"card\",\"data\":{\"card_name\":\"General Ledger\",\"col\":4}}]",
  "creation": "2026-08-14 16:31:05.256584",
  "custom_blocks": [],
  "docstatus": 0,
@@ -77,35 +77,6 @@
    "label": "Expired Credits",
    "link_count": 0,
    "link_to": "Expired Credits",
-   "link_type": "Report",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Taxes",
-   "link_count": 2,
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Card Break"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "VAT Declaration",
-   "link_count": 0,
-   "link_to": "VAT Declaration",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 1,
-   "label": "Kontrolle MwSt",
-   "link_count": 0,
-   "link_to": "Kontrolle MwSt",
    "link_type": "Report",
    "onboard": 0,
    "type": "Link"
@@ -270,95 +241,6 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Export",
-   "link_count": 8,
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Card Break"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 1,
-   "label": "DATEV Export",
-   "link_count": 0,
-   "link_to": "DATEV Export",
-   "link_type": "Report",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 1,
-   "label": "Fiscal Representation Export",
-   "link_count": 0,
-   "link_to": "Fiscal Representation Export",
-   "link_type": "Report",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 1,
-   "label": "Customer Payments",
-   "link_count": 0,
-   "link_to": "Customer Payments",
-   "link_type": "Report",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 1,
-   "label": "Payment Allocation",
-   "link_count": 0,
-   "link_to": "Payment Allocation",
-   "link_type": "Report",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 1,
-   "label": "Intrastat",
-   "link_count": 0,
-   "link_to": "Intrastat",
-   "link_type": "Report",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Abacus Export",
-   "link_count": 0,
-   "link_to": "Abacus Export File",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Abacus Export Addition",
-   "link_count": 0,
-   "link_to": "Abacus Export File Addition",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 1,
-   "label": "Enforced Credit Deposit Invoices",
-   "link_count": 0,
-   "link_to": "Enforced Credit Deposit Invoices",
-   "link_type": "Report",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
    "label": "Reporting",
    "link_count": 7,
    "link_type": "DocType",
@@ -434,10 +316,39 @@
    "link_type": "Report",
    "onboard": 0,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "General Ledger",
+   "link_count": 2,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Journal Entry",
+   "link_count": 0,
+   "link_to": "Journal Entry",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "General Ledger",
+   "link_count": 0,
+   "link_to": "General Ledger",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-08-14 17:05:50.204195",
- "modified_by": "rolf.suter@microsynth.ch",
+ "modified": "2026-12-17 14:24:06.752730",
+ "modified_by": "Administrator",
  "module": "Microsynth",
  "name": "Administration",
  "number_cards": [],
@@ -446,7 +357,7 @@
  "public": 1,
  "quick_lists": [],
  "roles": [],
- "sequence_id": 35.0,
+ "sequence_id": 3.0,
  "shortcuts": [],
  "title": "Administration"
 }
