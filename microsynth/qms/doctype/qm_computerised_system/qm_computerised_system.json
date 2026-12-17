@@ -1,4 +1,5 @@
 {
+ "actions": [],
  "autoname": "naming_series:",
  "creation": "2026-07-10 10:51:54.987873",
  "doctype": "DocType",
@@ -24,6 +25,8 @@
   "description",
   "section_break_14",
   "qm_documents",
+  "customers",
+  "instruments",
   "naming_series"
  ],
  "fields": [
@@ -135,7 +138,8 @@
   },
   {
    "fieldname": "section_break_14",
-   "fieldtype": "Section Break"
+   "fieldtype": "Section Break",
+   "label": "References"
   },
   {
    "fieldname": "qm_documents",
@@ -159,12 +163,26 @@
    "fieldtype": "Select",
    "label": "Source",
    "options": "In-house\nExternal"
+  },
+  {
+   "fieldname": "customers",
+   "fieldtype": "Table",
+   "label": "Customers",
+   "options": "Customer Link"
+  },
+  {
+   "fieldname": "instruments",
+   "fieldtype": "Table",
+   "label": "Instruments",
+   "options": "QM Instrument Link"
   }
  ],
- "modified": "2026-09-11 09:29:01.325392",
+ "links": [],
+ "modified": "2026-12-17 13:47:18.625125",
  "modified_by": "jens.petermann@microsynth.ch",
  "module": "QMS",
  "name": "QM Computerised System",
+ "naming_rule": "By \"Naming Series\" field",
  "owner": "Administrator",
  "permissions": [
   {
@@ -205,8 +223,10 @@
    "write": 1
   }
  ],
+ "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",
+ "states": [],
  "title_field": "cs_name",
  "track_changes": 1
 }

@@ -1,4 +1,5 @@
 {
+ "actions": [],
  "autoname": "naming_series:",
  "creation": "2025-07-07 11:23:38.965953",
  "doctype": "DocType",
@@ -32,6 +33,7 @@
   "location",
   "section_break_14",
   "qm_documents",
+  "customers",
   "naming_series"
  ],
  "fields": [
@@ -111,7 +113,8 @@
   },
   {
    "fieldname": "section_break_14",
-   "fieldtype": "Section Break"
+   "fieldtype": "Section Break",
+   "label": "References"
   },
   {
    "fieldname": "qm_documents",
@@ -211,9 +214,16 @@
    "fieldtype": "Date",
    "label": "Acquisition Date",
    "reqd": 1
+  },
+  {
+   "fieldname": "customers",
+   "fieldtype": "Table",
+   "label": "Customers",
+   "options": "Customer Link"
   }
  ],
- "modified": "2026-05-27 16:48:36.843730",
+ "links": [],
+ "modified": "2026-12-17 13:49:25.495372",
  "modified_by": "jens.petermann@microsynth.ch",
  "module": "QMS",
  "name": "QM Instrument",
@@ -259,8 +269,10 @@
    "write": 1
   }
  ],
+ "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",
+ "states": [],
  "title_field": "instrument_name",
  "track_changes": 1
 }

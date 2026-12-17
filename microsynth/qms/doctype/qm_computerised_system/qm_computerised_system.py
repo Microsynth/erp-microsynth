@@ -430,7 +430,7 @@ def import_qm_computerised_systems(file_path, expected_line_length=15, verbose=F
     Primary Version Control Method, QM Process, Status, Description,
     Version, ATR frequency, Source, Company, Responsible Person, QM Documents
 
-    bench execute microsynth.qms.doctype.qm_computerised_system.qm_computerised_system.import_qm_computerised_systems --kwargs "{'file_path': '/mnt/erp_share/Migration/QM_Computerised_Systems/261211_Import_CS_01_v01.csv', 'expected_line_length': 15, 'verbose': True, 'dry_run': True}"
+    sudo bench execute microsynth.qms.doctype.qm_computerised_system.qm_computerised_system.import_qm_computerised_systems --kwargs "{'file_path': '/mnt/erp_share/Migration/QM_Computerised_Systems/261211_Import_CS_01_v02.csv', 'expected_line_length': 15, 'verbose': True, 'dry_run': True}"
     """
     def clean(value):
         if value is None:
