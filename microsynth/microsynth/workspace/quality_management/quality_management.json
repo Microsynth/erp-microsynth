@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\":\"JGCz5Q2bnI\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quality Management</span>\",\"col\":12}},{\"id\":\"1tyB8M2GOl\",\"type\":\"card\",\"data\":{\"card_name\":\"Document Management\",\"col\":4}},{\"id\":\"mUIGSRbcOj\",\"type\":\"card\",\"data\":{\"card_name\":\"Nonconformities\",\"col\":4}},{\"id\":\"4slaX6zkoP\",\"type\":\"card\",\"data\":{\"card_name\":\"Change Control\",\"col\":4}},{\"id\":\"C4mVZZ7uGb\",\"type\":\"card\",\"data\":{\"card_name\":\"Instruments\",\"col\":4}},{\"id\":\"qiTojchWva\",\"type\":\"card\",\"data\":{\"card_name\":\"Analytical Procedures\",\"col\":4}},{\"id\":\"bCaXqN_9Lp\",\"type\":\"card\",\"data\":{\"card_name\":\"Complaints\",\"col\":4}},{\"id\":\"KceUvEQZdX\",\"type\":\"card\",\"data\":{\"card_name\":\"Training Courses\",\"col\":4}},{\"id\":\"pDHn9--t1V\",\"type\":\"card\",\"data\":{\"card_name\":\"Settings\",\"col\":4}}]",
+ "content": "[{\"id\":\"JGCz5Q2bnI\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Quality Management</span>\",\"col\":12}},{\"id\":\"1tyB8M2GOl\",\"type\":\"card\",\"data\":{\"card_name\":\"Document Management\",\"col\":4}},{\"id\":\"mUIGSRbcOj\",\"type\":\"card\",\"data\":{\"card_name\":\"Nonconformities\",\"col\":4}},{\"id\":\"4slaX6zkoP\",\"type\":\"card\",\"data\":{\"card_name\":\"Change Control\",\"col\":4}},{\"id\":\"C4mVZZ7uGb\",\"type\":\"card\",\"data\":{\"card_name\":\"Instruments\",\"col\":4}},{\"id\":\"g1Cs4yhrsr\",\"type\":\"card\",\"data\":{\"card_name\":\"Computerised Systems\",\"col\":4}},{\"id\":\"qiTojchWva\",\"type\":\"card\",\"data\":{\"card_name\":\"Analytical Procedures\",\"col\":4}},{\"id\":\"bCaXqN_9Lp\",\"type\":\"card\",\"data\":{\"card_name\":\"Complaints\",\"col\":4}},{\"id\":\"KceUvEQZdX\",\"type\":\"card\",\"data\":{\"card_name\":\"Training Courses\",\"col\":4}},{\"id\":\"pDHn9--t1V\",\"type\":\"card\",\"data\":{\"card_name\":\"Settings\",\"col\":4}}]",
  "creation": "2026-08-14 08:18:41.615340",
  "custom_blocks": [],
  "docstatus": 0,
@@ -294,10 +294,60 @@
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Computerised Systems",
+   "link_count": 4,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Computerised Systems",
+   "link_count": 0,
+   "link_to": "QM Computerised System",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Log Book entries",
+   "link_count": 0,
+   "link_to": "QM Log Book",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Audit Trail Review Due",
+   "link_count": 0,
+   "link_to": "Audit Trail Review Due",
+   "link_type": "Report",
+   "onboard": 0,
+   "report_ref_doctype": "QM Computerised System",
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Computerised System QMF",
+   "link_count": 0,
+   "link_to": "Computerised System QMF",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-08-14 17:05:50.892170",
- "modified_by": "rolf.suter@microsynth.ch",
+ "modified": "2026-12-17 13:31:13.060633",
+ "modified_by": "Administrator",
  "module": "Microsynth",
  "name": "Quality Management",
  "number_cards": [],
