@@ -215,7 +215,7 @@
    "fieldtype": "Select",
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Draft\nCreated\nAssessment & Classification\nTrial\nPlanning\nImplementation\nCompleted\nClosed",
+   "options": "Draft\nCreated\nAssessment & Classification\nTrial\nPlanning\nImplementation\nCompleted\nClosed\nCancelled",
    "read_only": 1
   },
   {
@@ -338,7 +338,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-30 14:06:17.149599",
+ "modified": "2026-12-18 16:17:54.295963",
  "modified_by": "jens.petermann@microsynth.ch",
  "module": "QMS",
  "name": "QM Change",
