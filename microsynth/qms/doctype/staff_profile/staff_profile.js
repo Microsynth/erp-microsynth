@@ -427,6 +427,14 @@ function show_instruction_prompt(trainee_default, row, frm) {
                     fieldtype: 'Section Break'
                 },
                 {
+                    // Must match INSTRUCTION_STATEMENT in competency_instruction.py, which is stored in the remarks.
+                    fieldname: 'statement',
+                    fieldtype: 'Small Text',
+                    label: __('Statement'),
+                    read_only: 1,
+                    default: 'On-the-job instruction has been successfully completed. The practical competence for the specified activity has been assessed and achieved.'
+                },
+                {
                     fieldname: 'remarks',
                     fieldtype: 'Small Text',
                     label: __('Remarks')

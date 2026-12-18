@@ -172,6 +172,17 @@ class TestInstructionCarryOver(unittest.TestCase):
 
 
 class TestInstructionSubmit(unittest.TestCase):
+	def test_remarks_start_with_statement(self):
+		with patch.object(competency_instruction, "frappe", Mock()) as frappe, \
+				patch.object(competency_instruction, "has_submitted_instruction_for_assignment", return_value=False), \
+				patch.object(competency_instruction, "_update_assignment_instruction_link"):
+			competency_instruction.create_and_submit_instruction.__wrapped__("2026-12-18", "EMP-1", "ROW-1", " Extra remark ")
+			competency_instruction.create_and_submit_instruction.__wrapped__("2026-12-18", "EMP-1", "ROW-1")
+		remarks = [call.args[0]["remarks"] for call in frappe.get_doc.call_args_list]
+		self.assertEqual(remarks, [
+			competency_instruction.INSTRUCTION_STATEMENT + "\n\nExtra remark",
+			competency_instruction.INSTRUCTION_STATEMENT,
+		])
 	def test_instructor_must_be_current_user(self):
 		doc = Mock(instructor="someone@example.com", flags=_dict())
 		with patch.object(competency_instruction, "frappe", Mock()) as frappe, \

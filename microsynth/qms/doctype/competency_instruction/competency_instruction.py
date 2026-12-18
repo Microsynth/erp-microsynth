@@ -11,6 +11,12 @@ from frappe.model.document import Document
 from microsynth.qms.doctype.competency_assignment.competency_assignment import update_competency_assignments_for_trainee
 from microsynth.qms.versioning import split_versioned_name
 
+# Shown in the Confirm Instruction dialog (staff_profile.js) and stored in the remarks; keep both texts identical.
+INSTRUCTION_STATEMENT = (
+	"On-the-job instruction has been successfully completed. "
+	"The practical competence for the specified activity has been assessed and achieved."
+)
+
 
 class CompetencyInstruction(Document):
 
@@ -313,7 +319,10 @@ def carry_over_instruction(source_instruction, target_assignment):
 
 @frappe.whitelist()
 def create_and_submit_instruction(date, trainee, competency_assignment, remarks=None):
-	"""Create and submit an instruction with the current user as Instructor; authorization is checked in before_submit."""
+	"""
+	Create and submit an instruction with the current user as Instructor; authorization is checked in before_submit.
+	The remarks start with the confirmed INSTRUCTION_STATEMENT, followed by the optional remarks of the dialog.
+	"""
 	if not date or not trainee or not competency_assignment:
 		frappe.throw("Date, trainee and competency assignment are required.")
 
@@ -326,7 +335,7 @@ def create_and_submit_instruction(date, trainee, competency_assignment, remarks=
 		"date": date,
 		"trainee": trainee,
 		"competency_assignment": competency_assignment,
-		"remarks": remarks or ""
+		"remarks": "\n\n".join(text for text in (INSTRUCTION_STATEMENT, (remarks or "").strip()) if text),
 	})
 	doc.insert(ignore_permissions=True)
 	doc.submit()
