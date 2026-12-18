@@ -122,12 +122,13 @@ def _get_submitted_competency_instructions(competency_name, employee):
     if not assignment_names:
         return []
     # Reuse submitted instructions across profile versions, but never across
-    # employees or Competency versions. Cancelled/draft instructions do not count.
-    return frappe.get_all(
+    # employees or Competency versions. Cancelled/draft/invalidated instructions do not count.
+    instructions = frappe.get_all(
         "Competency Instruction",
         filters={"trainee": employee, "competency_assignment": ["in", assignment_names], "docstatus": 1},
-        fields=["name", "instructor", "date"],
+        fields=["name", "instructor", "date", "status"],
     )
+    return [row for row in instructions if row.get("status") != "Invalidated"]
 
 
 def _competency_requirements_met(competency_name, trainee):

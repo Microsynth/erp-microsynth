@@ -123,6 +123,71 @@ class FakeProfile:
 		return row
 
 
+class TestResetCompetencies(unittest.TestCase):
+	def setUp(self):
+		self.frappe = Mock()
+		self.frappe.throw.side_effect = ValueError
+		self.frappe.get_roles.return_value = ["HR Manager"]
+		self.frappe.session.user = "hr@example.com"
+		self.frappe.db.get_value.return_value = "trainee@example.com"
+		self.frappe.get_all.side_effect = [
+			[_dict(name="QMTR-1")],
+			[_dict(name="CIN-1")],
+			[_dict(name="SP-1-1", docstatus=1), _dict(name="SP-1", docstatus=0)],
+		]
+		self.docs = {}
+
+		def get_doc(doctype, name):
+			doc = Mock(status="Confirmed", flags=_dict())
+			doc.name = name
+			self.docs[name] = doc
+			return doc
+
+		self.frappe.get_doc.side_effect = get_doc
+		frappe_patch = patch.object(staff_profile, "frappe", self.frappe)
+		frappe_patch.start()
+		self.addCleanup(frappe_patch.stop)
+		translation_patch = patch.object(staff_profile, "_", side_effect=lambda text: text)
+		translation_patch.start()
+		self.addCleanup(translation_patch.stop)
+
+	def test_role_is_required(self):
+		self.frappe.get_roles.return_value = ["HR User"]
+		with self.assertRaises(ValueError):
+			staff_profile.reset_competencies.__wrapped__("EMP-1")
+		self.frappe.get_all.assert_not_called()
+
+	def test_records_instructions_and_profiles_are_reset(self):
+		with patch("microsynth.microsynth.utils.force_cancel") as force_cancel:
+			result = staff_profile.reset_competencies.__wrapped__("EMP-1")
+
+		self.assertEqual(result, {
+			"QM Training Record": ["QMTR-1"],
+			"Competency Instruction": ["CIN-1"],
+			"Staff Profile": ["SP-1-1", "SP-1"],
+		})
+		self.docs["QMTR-1"].cancel.assert_called_once_with()
+		self.assertEqual(self.docs["CIN-1"].status, "Invalidated")
+		self.docs["CIN-1"].save.assert_called_once_with()
+		self.docs["CIN-1"].cancel.assert_not_called()
+		self.docs["SP-1-1"].add_comment.assert_called_once()
+		self.docs["SP-1-1"].cancel.assert_called_once_with()
+		self.docs["SP-1"].add_comment.assert_called_once()
+		force_cancel.assert_called_once_with("Staff Profile", "SP-1")
+		instruction_filters = self.frappe.get_all.call_args_list[1].kwargs["filters"]
+		self.assertEqual(instruction_filters, {"trainee": "EMP-1", "docstatus": 1, "status": "Confirmed"})
+		doctypes = [call.args[0] for call in self.frappe.get_all.call_args_list]
+		self.assertNotIn("QM Training Course", doctypes)
+
+	def test_employee_without_user_keeps_training_records(self):
+		self.frappe.db.get_value.return_value = None
+		self.frappe.get_all.side_effect = [[], []]
+		with patch("microsynth.microsynth.utils.force_cancel"):
+			result = staff_profile.reset_competencies.__wrapped__("EMP-1")
+		self.assertEqual(result["QM Training Record"], [])
+		self.assertEqual(self.frappe.get_all.call_args_list[0].args[0], "Competency Instruction")
+
+
 class TestCompetencyVersionAssignment(unittest.TestCase):
 	def setUp(self):
 		self.frappe = Mock()

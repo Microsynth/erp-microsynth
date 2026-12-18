@@ -130,7 +130,7 @@ class TestCompetencyMatrix(unittest.TestCase):
 
     def test_other_employee_version_and_cancelled_instructions_rejected(self):
         self.require("On-the-Job Instruction")
-        for overrides in ({"trainee": "OTHER"}, {"docstatus": 0}, {"docstatus": 2}):
+        for overrides in ({"trainee": "OTHER"}, {"docstatus": 0}, {"docstatus": 2}, {"status": "Invalidated"}):
             with self.subTest(overrides=overrides):
                 self.rows["Competency Instruction"] = []
                 self.instruction(**overrides)

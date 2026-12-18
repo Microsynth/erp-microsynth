@@ -530,6 +530,79 @@ def _replace_competency_rows(profile, competency_name, previous_versions):
     return row_pairs
 
 
+RESET_COMPETENCIES_ROLES = ("QAU", "HR Manager")
+
+
+@frappe.whitelist()
+def reset_competencies(employee):
+    """
+    Irreversibly reset all competency evidence of an Employee:
+    cancel the submitted QM Training Records of the linked User, set Confirmed Competency Instructions
+    to Invalidated and comment and cancel all Staff Profiles. QM Training Courses are not changed.
+
+    :return: names of the changed documents per doctype
+    """
+    if not set(frappe.get_roles()) & set(RESET_COMPETENCIES_ROLES):
+        frappe.throw(_("Only users with the role QAU or HR Manager may reset competencies."), frappe.PermissionError)
+    if not employee or not frappe.db.exists("Employee", employee):
+        frappe.throw(_("Employee {0} does not exist.").format(employee))
+    # Imported locally like in qm_document.py to avoid loading the large utils module on every import.
+    from microsynth.microsynth.utils import force_cancel
+
+    reason = _("Reset Competencies of Employee {0} by {1}.").format(employee, frappe.session.user)
+    result = {"QM Training Record": [], "Competency Instruction": [], "Staff Profile": []}
+
+    user = frappe.db.get_value("Employee", employee, "user_id")
+    if user:
+        for record in frappe.get_all("QM Training Record", filters={"trainee": user, "docstatus": 1}, fields=["name"]):
+            record_doc = frappe.get_doc("QM Training Record", record.name)
+            record_doc.flags.ignore_permissions = True
+            record_doc.cancel()
+            result["QM Training Record"].append(record_doc.name)
+
+    instructions = frappe.get_all(
+        "Competency Instruction",
+        filters={"trainee": employee, "docstatus": 1, "status": "Confirmed"},
+        fields=["name"],
+    )
+    for instruction in instructions:
+        instruction_doc = frappe.get_doc("Competency Instruction", instruction.name)
+        instruction_doc.status = "Invalidated"
+        instruction_doc.flags.ignore_permissions = True
+        # Saving a submitted document with track_changes creates the Version entry.
+        instruction_doc.save()
+        result["Competency Instruction"].append(instruction_doc.name)
+
+    # Newest first, so newer versions are cancelled before the versions they were created from.
+    profiles = frappe.get_all(
+        "Staff Profile",
+        filters={"employee": employee, "docstatus": ["<", 2]},
+        fields=["name", "docstatus"],
+        order_by="creation desc",
+    )
+    for profile in profiles:
+        profile_doc = frappe.get_doc("Staff Profile", profile.name)
+        profile_doc.add_comment("Comment", reason)
+        if profile.docstatus == 1:
+            profile_doc.flags.ignore_permissions = True
+            profile_doc.cancel()
+        else:
+            # Drafts cannot be cancelled regularly.
+            force_cancel("Staff Profile", profile.name)
+        result["Staff Profile"].append(profile.name)
+
+    frappe.get_doc("Employee", employee).add_comment(
+        "Comment",
+        reason + " " + _("Cancelled QM Training Records: {0}. Invalidated Competency Instructions: {1}. Cancelled Staff Profiles: {2}.").format(
+            ", ".join(result["QM Training Record"]) or "-",
+            ", ".join(result["Competency Instruction"]) or "-",
+            ", ".join(result["Staff Profile"]) or "-",
+        ),
+    )
+    frappe.db.commit()
+    return result
+
+
 @frappe.whitelist()
 def sign_staff_profile(docname, user, password, role):
     if not docname or not user or not password or not role:
