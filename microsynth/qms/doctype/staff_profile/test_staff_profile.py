@@ -101,6 +101,7 @@ class TestStaffProfile(unittest.TestCase):
 		self.assertEqual(new_doc.status, "Draft")
 		self.assertEqual(self.assignment.competency_instruction, "")
 		new_doc.insert.assert_called_once_with()
+		new_doc.db_set.assert_called_once_with("amended_from", "STAFF-0001", update_modified=False)
 		carry_over.assert_called_once()
 
 
@@ -110,6 +111,7 @@ class FakeProfile:
 		self.flags = _dict()
 		self.save = Mock()
 		self.insert = Mock()
+		self.db_set = Mock()
 		self.add_comment = Mock()
 
 	def set(self, fieldname, value):
@@ -179,6 +181,7 @@ class TestCompetencyVersionAssignment(unittest.TestCase):
 		self.assertIsNone(copied_row.competency_achieved_on)
 		self.assertEqual(copied_other.status, "Achieved")
 		new_profile.insert.assert_called_once_with(ignore_permissions=True)
+		new_profile.db_set.assert_called_once_with("amended_from", "SP-1", update_modified=False)
 		self.assertEqual(len(carry_over.call_args.args[1]), 2)
 		self.assertIn("A new Competency Instruction is required", new_profile.add_comment.call_args.args[1])
 

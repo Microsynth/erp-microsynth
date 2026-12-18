@@ -27,7 +27,7 @@ from microsynth.qms.doctype.staff_profile_template.staff_profile_template import
     get_staff_profile_template_competency_values,
 )
 from microsynth.qms.signing import sign as signing_sign
-from microsynth.qms.versioning import get_newer_active_versions, get_next_suffix, get_versioned_documents
+from microsynth.qms.versioning import get_newer_active_versions, get_next_suffix, get_versioned_documents, insert_new_version
 
 
 class StaffProfile(Document):
@@ -269,7 +269,7 @@ def create_new_version(docname):
         )
     new_doc = _build_new_staff_profile_version(current_doc)
     source_rows = list(current_doc.competencies or [])
-    new_doc.insert()
+    insert_new_version(new_doc, current_doc.name)
     # copy_doc keeps the row order, so source and new rows can be paired by position.
     _carry_over_instructions(new_doc.employee, zip(source_rows, new_doc.competencies or []))
     frappe.db.commit()
@@ -278,7 +278,7 @@ def create_new_version(docname):
 
 def _build_new_staff_profile_version(current_doc):
     """
-    Return an unsaved draft copy of current_doc named as its next version (e.g. SP-26.0001-2).
+    Return an unsaved draft copy of current_doc named as its next version (e.g. SP-26.0001-2); insert it with insert_new_version.
     Signatures and instruction links are reset; invalid Competency versions are replaced by their latest Valid version.
     """
     docname = current_doc.name
@@ -316,7 +316,6 @@ def _build_new_staff_profile_version(current_doc):
     new_doc.name = new_name
     new_doc.docstatus = 0
     new_doc.status = "Draft"
-    new_doc.amended_from = current_doc.name
     new_doc.employee_signed_on = None
     new_doc.employee_user = None
     new_doc.employee_signature = None
@@ -474,7 +473,7 @@ def _assign_competency_version_to_employee(employee, competency_name, previous_v
                 target_row.competency_achieved_on = None
                 target_row.competency_instruction = ""
         profile.flags.ignore_invalid_competency_versions = True
-        profile.insert(ignore_permissions=True)
+        insert_new_version(profile, source_name, ignore_permissions=True)
         profile.add_comment(
             "Comment",
             _("Automatically created from Staff Profile {0} because the new Competency version {1} was submitted.").format(

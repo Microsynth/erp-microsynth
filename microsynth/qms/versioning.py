@@ -55,3 +55,17 @@ def get_newer_active_versions(versions, current_suffix):
 
 def get_next_suffix(versions, current_suffix=0):
     return max([suffix for suffix, name, status, docstatus in versions], default=current_suffix) + 1
+
+
+def insert_new_version(new_doc, previous_name, **insert_kwargs):
+    """
+    Insert new_doc and link previous_name as amended_from afterwards.
+
+    Frappe rejects amended_from on insert unless it references a cancelled document,
+    but new versions are created from submitted documents.
+    """
+    # copy_doc also copies amended_from, which would point to the version before previous_name.
+    new_doc.amended_from = None
+    new_doc.insert(**insert_kwargs)
+    new_doc.db_set("amended_from", previous_name, update_modified=False)
+    return new_doc

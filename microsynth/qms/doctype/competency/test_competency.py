@@ -56,6 +56,25 @@ class TestCompetency(unittest.TestCase):
 		new_doc.insert.assert_called_once_with(ignore_permissions=True)
 		new_doc.submit.assert_called_once_with()
 		self.assertTrue(new_doc.flags.ignore_permissions)
+		# Frappe only accepts amended_from of cancelled documents on insert.
+		call_names = [name for name, args, kwargs in new_doc.mock_calls if name in ("insert", "db_set", "submit")]
+		self.assertEqual(call_names, ["insert", "db_set", "submit"])
+		new_doc.db_set.assert_called_once_with("amended_from", "COMP-0001", update_modified=False)
+
+	def test_new_version_links_previous_version_after_insert(self):
+		current = Mock(docstatus=1, status="Valid")
+		current.name = "COMP-0001"
+		new_doc = Mock(amended_from="COMP-OLDER")
+		new_doc.name = "COMP-0001-1"
+		new_doc.insert.side_effect = lambda: self.assertIsNone(new_doc.amended_from)
+		competency.frappe.get_doc.return_value = current
+		competency.frappe.db.exists.return_value = False
+		with patch.object(competency, "get_versioned_documents", return_value=("COMP-0001", 0, [(0, "COMP-0001", "Valid", 1)])), \
+				patch.object(competency, "_copy_competency_version", return_value=new_doc):
+			result = competency.create_new_version.__wrapped__("COMP-0001")
+		self.assertEqual(result, {"name": "COMP-0001-1"})
+		new_doc.insert.assert_called_once_with()
+		new_doc.db_set.assert_called_once_with("amended_from", "COMP-0001", update_modified=False)
 
 	def test_no_replacement_without_valid_qm_document(self):
 		with patch.object(competency, "get_versioned_documents", return_value=self.versions), \

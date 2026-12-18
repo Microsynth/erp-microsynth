@@ -13,7 +13,7 @@ from frappe.model.document import Document
 
 from microsynth.qms.doctype.qm_document.qm_document import get_valid_version
 from microsynth.qms.doctype.staff_profile.staff_profile import assign_new_competency_version
-from microsynth.qms.versioning import get_newer_active_versions, get_next_suffix, get_versioned_documents, split_versioned_name
+from microsynth.qms.versioning import get_newer_active_versions, get_next_suffix, get_versioned_documents, insert_new_version, split_versioned_name
 
 
 class Competency(Document):
@@ -134,7 +134,7 @@ def _create_qm_document_replacement(competency):
             row.qm_document = replacement.get("name")
             row.title = replacement.get("title")
     new_doc.flags.ignore_permissions = True
-    new_doc.insert(ignore_permissions=True)
+    insert_new_version(new_doc, competency.name, ignore_permissions=True)
     new_doc.submit()
     new_doc.add_comment(
         "Comment",
@@ -403,17 +403,17 @@ def create_new_version(docname):
             title=_("Duplicate Version Name"),
         )
     new_doc = _copy_competency_version(current_doc, new_name)
-    new_doc.insert()
+    insert_new_version(new_doc, current_doc.name)
     frappe.db.commit()
     return {"name": new_doc.name}
 
 
 def _copy_competency_version(current_doc, new_name):
+    """Return an unsaved draft copy of current_doc named new_name; insert it with insert_new_version."""
     new_doc = frappe.copy_doc(current_doc)
     new_doc.name = new_name
     new_doc.docstatus = 0
     new_doc.status = "Draft"
-    new_doc.amended_from = current_doc.name
     new_doc.owner = frappe.session.user
     new_doc.creation = None
     new_doc.modified = None
