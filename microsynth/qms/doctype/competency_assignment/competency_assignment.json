@@ -1,0 +1,109 @@
+{
+ "creation": "2026-10-02 16:01:20.002669",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "competency",
+  "competency_title",
+  "status",
+  "responsibility_role",
+  "level",
+  "instruction",
+  "competency_instruction",
+  "competency_achieved_on",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "fieldname": "competency",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Competency",
+   "options": "Competency",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 1,
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "no_copy": 1,
+   "options": "Planned\nAchieved",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "responsibility_role",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Role",
+   "options": "Main\nSubstitute",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "level",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Level",
+   "options": "\nBasic\nQualified\nExpert"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks",
+   "no_copy": 1
+  },
+  {
+   "columns": 3,
+   "fetch_from": "competency.title",
+   "fieldname": "competency_title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Competency Title",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "instruction",
+   "fieldtype": "Button",
+   "in_list_view": 1,
+   "label": "Confirm Instruction",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 1,
+   "fieldname": "competency_instruction",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Instruction",
+   "no_copy": 1,
+   "options": "Competency Instruction",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "competency_achieved_on",
+   "fieldtype": "Datetime",
+   "label": "Competency Achieved On",
+   "no_copy": 1,
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-10-13 11:33:48.364578",
+ "modified_by": "jens.petermann@microsynth.ch",
+ "module": "QMS",
+ "name": "Competency Assignment",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

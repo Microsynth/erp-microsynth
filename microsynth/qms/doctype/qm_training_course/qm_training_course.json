@@ -7,18 +7,24 @@
  "field_order": [
   "naming_series",
   "scope",
-  "trainer",
+  "int_ext",
+  "training_template",
   "col_header",
   "topic",
+  "internal_trainer",
+  "external_trainer",
+  "sec_content",
+  "training_content",
   "sec_date_location",
   "date",
+  "expiry_date",
   "col_date_location",
   "end_date",
-  "int_ext",
+  "location",
   "sec_participants",
   "participants",
-  "sec_content",
-  "training_content"
+  "remarks",
+  "amended_from"
  ],
  "fields": [
   {
@@ -32,13 +38,19 @@
   {
    "fieldname": "topic",
    "fieldtype": "Data",
-   "label": "Topic"
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Topic",
+   "read_only": 1,
+   "reqd": 1
   },
   {
    "fieldname": "scope",
    "fieldtype": "Link",
+   "in_standard_filter": 1,
    "label": "Scope",
-   "options": "QM Training Scope"
+   "options": "QM Training Scope",
+   "read_only": 1
   },
   {
    "fieldname": "participants",
@@ -49,7 +61,9 @@
   {
    "fieldname": "date",
    "fieldtype": "Date",
-   "label": "Date"
+   "in_list_view": 1,
+   "label": "Date",
+   "reqd": 1
   },
   {
    "fieldname": "end_date",
@@ -65,18 +79,14 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "trainer",
-   "fieldtype": "Data",
-   "label": "Trainer"
-  },
-  {
    "fieldname": "sec_content",
    "fieldtype": "Section Break"
   },
   {
    "fieldname": "training_content",
    "fieldtype": "Text Editor",
-   "label": "Training Content"
+   "label": "Training Content",
+   "read_only": 1
   },
   {
    "fieldname": "sec_date_location",
@@ -89,17 +99,68 @@
   {
    "fieldname": "int_ext",
    "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Internal / External",
-   "options": "Internal\nExternal"
+   "options": "Internal\nExternal",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.int_ext==\"Internal\"",
+   "fieldname": "internal_trainer",
+   "fieldtype": "Link",
+   "label": "Trainer",
+   "options": "User"
+  },
+  {
+   "depends_on": "eval:doc.int_ext==\"External\"",
+   "fieldname": "external_trainer",
+   "fieldtype": "Data",
+   "label": "Trainer"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "QM Training Course",
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "expiry_date",
+   "fieldtype": "Date",
+   "label": "Expiry Date"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Text Editor",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "training_template",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Training Template",
+   "options": "QM Training Template",
+   "read_only": 1
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Link",
+   "label": "Location",
+   "options": "Location"
   }
  ],
- "modified": "2025-04-11 17:11:20.273963",
- "modified_by": "jens.petermann@microsynth.ch",
+ "is_submittable": 1,
+ "modified": "2026-10-09 17:31:10.554244",
+ "modified_by": "Administrator",
  "module": "QMS",
  "name": "QM Training Course",
  "owner": "Administrator",
  "permissions": [
   {
+   "cancel": 1,
    "create": 1,
    "delete": 1,
    "email": 1,
@@ -109,6 +170,7 @@
    "report": 1,
    "role": "System Manager",
    "share": 1,
+   "submit": 1,
    "write": 1
   },
   {
@@ -117,9 +179,11 @@
    "report": 1,
    "role": "Microsynth User",
    "share": 1,
+   "submit": 1,
    "write": 1
   },
   {
+   "cancel": 1,
    "create": 1,
    "export": 1,
    "print": 1,
@@ -127,6 +191,7 @@
    "report": 1,
    "role": "QAU",
    "share": 1,
+   "submit": 1,
    "write": 1
   },
   {
@@ -135,7 +200,6 @@
    "role": "Board Member"
   }
  ],
- "quick_entry": 1,
  "sort_field": "modified",
  "sort_order": "DESC",
  "title_field": "topic",

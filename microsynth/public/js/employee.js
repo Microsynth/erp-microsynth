@@ -3,6 +3,10 @@ try {
         {
             'label': 'Lifecycle',
             'items': ['Employee Onboarding']
+        },
+        {
+            'label': 'Training',
+            'items': ['Staff Profile']
         }
     ]);
 } catch { /* do nothing */ }
@@ -99,6 +103,44 @@ function show_emergency_contact_dialog(frm) {
     dialog.show();
 }
 
+function confirm_reset_competencies(frm) {
+    const employee = frappe.utils.escape_html(frm.doc.employee_name || frm.doc.name) + ' (' + frappe.utils.escape_html(frm.doc.name) + ')';
+    const user = frm.doc.user_id
+        ? __('of the user {0}', [frappe.utils.escape_html(frm.doc.user_id)])
+        : __('(none, because no user is linked)');
+    frappe.confirm(
+        __('This will reset all competencies of {0}:', [employee])
+        + '<ul>'
+        + '<li>' + __('Cancel all submitted QM Training Records {0}.', [user]) + '</li>'
+        + '<li>' + __('Set all Competency Instructions in status Confirmed with this Employee as trainee to Invalidated.') + '</li>'
+        + '<li>' + __('Add a comment to and cancel all Staff Profiles of this Employee.') + '</li>'
+        + '</ul>'
+        + __('QM Training Courses are not changed.') + '<br><br>'
+        + '<b>' + __('This cannot be undone. Are you sure you want to irreversibly reset the competencies?') + '</b>',
+        () => {
+            frappe.call({
+                method: 'microsynth.qms.doctype.staff_profile.staff_profile.reset_competencies',
+                args: { employee: frm.doc.name },
+                freeze: true,
+                freeze_message: __('Resetting competencies...'),
+                callback(r) {
+                    const result = r.message || {};
+                    frappe.msgprint({
+                        title: __('Competencies reset'),
+                        indicator: 'green',
+                        message: __('Cancelled QM Training Records: {0}<br>Invalidated Competency Instructions: {1}<br>Cancelled Staff Profiles: {2}', [
+                            (result['QM Training Record'] || []).length,
+                            (result['Competency Instruction'] || []).length,
+                            (result['Staff Profile'] || []).length
+                        ])
+                    });
+                    frm.reload_doc();
+                }
+            });
+        }
+    );
+}
+
 frappe.ui.form.on('Employee', {
     onload(frm) {
         frm._last_auto_visa = '';
@@ -112,6 +154,12 @@ frappe.ui.form.on('Employee', {
         frm.add_custom_button(__('Edit Emergency Contact'), () => {
             show_emergency_contact_dialog(frm);
         });
+
+        if (frappe.user.has_role(['QAU', 'HR Manager'])) {
+            frm.add_custom_button(__('Reset Competencies'), () => {
+                confirm_reset_competencies(frm);
+            }).removeClass('btn-default').addClass('btn-danger');
+        }
     },
     first_name(frm) {
         set_default_visa(frm);
