@@ -17,6 +17,8 @@ from microsynth.qms.doctype.competency_assignment.competency_assignment import (
 
 class QMTrainingCourse(Document):
 	def before_submit(self):
+		if len(self.participants or []) == 0:
+			frappe.throw(_("Please add at least one participant before submitting."))
 		missing = _get_missing_participant_outcomes(self.participants)
 		if missing:
 			frappe.throw(
