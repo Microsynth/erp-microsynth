@@ -225,12 +225,23 @@ def validate_default_company(doc, event=None):
             frappe.throw(f"Customer {doc.customer} requires Quotations to be issued by its Default Company {customer.default_company}.")
 
 
+def validate_special_production(doc):
+    production_notes = (doc.production_notes or "").strip()
+
+    if doc.special_production and not production_notes:
+        frappe.throw("<b>Production Notes</b> must be provided when <b>Special Production</b> is enabled.")
+
+    if production_notes and not doc.special_production:
+        frappe.throw("Please enable <b>Special Production</b> when <b>Production Notes</b> are provided.")
+
+
 def validate_quotation(doc, event=None):
     """
     Validate Quotation before saving.
     """
     validate_item_sales_status(doc, event)
     validate_default_company(doc, event)
+    validate_special_production(doc)
     validate_contact_customer_consistency(doc, event)
 
 
