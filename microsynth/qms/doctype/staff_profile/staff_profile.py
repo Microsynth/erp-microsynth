@@ -251,7 +251,7 @@ def has_valid_staff_profile(employee, current_name=None):
         "docstatus": 1,
     }
     if current_name:
-        filters["name"] = ["!", current_name]
+        filters["name"] = ["!=", current_name]
 
     valid_profile = frappe.db.exists("Staff Profile", filters)
     return {"has_valid": bool(valid_profile), "name": valid_profile}
