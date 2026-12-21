@@ -300,6 +300,32 @@ class TestCompetencyMatrix(unittest.TestCase):
         self.assertNotIn("<script>", html)
         self.assertNotIn("<Label>", html)
 
+    def add_hierarchy(self):
+        # BOSS <- LEAD <- EMP-1, LEAD <- EMP-2, BOSS <- EMP-3; OTHER reports elsewhere; CYCLE-A <-> CYCLE-B
+        for name, reports_to in (("BOSS", None), ("LEAD", "BOSS"), ("EMP-2", "LEAD"), ("EMP-3", "BOSS"),
+                                 ("OTHER", "ELSEWHERE"), ("CYCLE-A", "CYCLE-B"), ("CYCLE-B", "CYCLE-A")):
+            self.add("Employee", name=name, reports_to=reports_to)
+        self.rows["Employee"][0].reports_to = "LEAD"
+
+    def test_subordinates_are_collected_transitively(self):
+        self.add_hierarchy()
+        self.assertEqual(self.report["get_subordinates"]("BOSS"), {"LEAD", "EMP-1", "EMP-2", "EMP-3"})
+        self.assertEqual(self.report["get_subordinates"]("LEAD"), {"EMP-1", "EMP-2"})
+        self.assertEqual(self.report["get_subordinates"]("EMP-1"), set())
+
+    def test_reports_to_cycle_terminates_without_supervisor_itself(self):
+        self.add_hierarchy()
+        self.assertEqual(self.report["get_subordinates"]("CYCLE-A"), {"CYCLE-B"})
+
+    def test_supervisor_filter_restricts_employees(self):
+        self.add_hierarchy()
+        self.report["_get_employees_by_company_and_department"] = lambda filters: [
+            {"name": name} for name in ("BOSS", "LEAD", "EMP-1", "OTHER")
+        ]
+        names = lambda filters: [row["name"] for row in self.report["get_employees"](filters)]
+        self.assertEqual(names({"supervisor": "BOSS"}), ["LEAD", "EMP-1"])
+        self.assertEqual(names({}), ["BOSS", "LEAD", "EMP-1", "OTHER"])
+
 
 if __name__ == "__main__":
     unittest.main()

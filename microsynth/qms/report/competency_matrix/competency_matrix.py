@@ -130,6 +130,31 @@ def _build_assignment_details_html(assignment, competency, details):
 
 
 def get_employees(filters):
+	employees = _get_employees_by_company_and_department(filters)
+	if not filters.get("supervisor"):
+		return employees
+	subordinates = get_subordinates(filters.get("supervisor"))
+	return [employee for employee in employees if employee["name"] in subordinates]
+
+
+def get_subordinates(supervisor):
+	"""Return the names of all Employees reporting directly or transitively (Employee.reports_to) to supervisor."""
+	direct_reports = {}
+	for employee in frappe.get_all("Employee", filters={"reports_to": ["is", "set"]}, fields=["name", "reports_to"]):
+		direct_reports.setdefault(employee["reports_to"], []).append(employee["name"])
+
+	subordinates = set()
+	pending = [supervisor]
+	while pending:
+		for employee in direct_reports.get(pending.pop(), []):
+			# Guards against reports_to cycles.
+			if employee not in subordinates and employee != supervisor:
+				subordinates.add(employee)
+				pending.append(employee)
+	return subordinates
+
+
+def _get_employees_by_company_and_department(filters):
 	conditions = []
 	values = {}
 	if filters.get("company"):
@@ -299,7 +324,7 @@ def get_competencies(filters):
 
 def get_columns(employees):
 	columns = [
-		{"label": _("Competency"), "fieldname": "competency", "fieldtype": "Link", "options": "Competency", "width": 90},
+		{"label": _("Competency"), "fieldname": "competency", "fieldtype": "Link", "options": "Competency", "width": 130},
 		{"label": _("Title"), "fieldname": "competency_title", "fieldtype": "Data", "width": 200},
 	]
 	for index, employee in enumerate(employees):

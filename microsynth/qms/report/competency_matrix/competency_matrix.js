@@ -25,6 +25,12 @@ frappe.query_reports["Competency Matrix"] = {
 			"label": __("Competency Scope"),
 			"fieldtype": "Link",
 			"options": "Competency Scope"
+		},
+		{
+			"fieldname": "supervisor",
+			"label": __("Supervisor"),
+			"fieldtype": "Link",
+			"options": "Employee"
 		}
 	],
 	"formatter": function (value, row, column, data, default_formatter) {
@@ -54,6 +60,15 @@ frappe.query_reports["Competency Matrix"] = {
 	},
 	"onload": function(report) {
 		hide_chart_buttons();
+		// The default (the Employee of the current user) needs a lookup, so it cannot be set in the filter definition.
+		if (!report.get_filter_value("supervisor")) {
+			frappe.db.get_value("Employee", { user_id: frappe.session.user }, "name").then(function (response) {
+				const employee = response && response.message && response.message.name;
+				if (employee) {
+					report.set_filter_value("supervisor", employee);
+				}
+			});
+		}
 		report.page.wrapper.off("dblclick", ".competency-cell");
 		report.page.wrapper.on("dblclick", ".competency-cell", function (event) {
 			const element = event.currentTarget;
