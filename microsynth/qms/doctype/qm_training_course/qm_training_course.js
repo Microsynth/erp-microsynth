@@ -2,6 +2,19 @@
 // For license information, please see license.txt
 
 frappe.ui.form.on('QM Training Course', {
+	onload: function(frm) {
+		// Saved drafts only remember the proposal, so a cleared or manual Expiry Date is not overwritten on opening.
+		update_expiry_date(frm, !frm.is_new());
+	},
+
+	date: function(frm) {
+		update_expiry_date(frm, false);
+	},
+
+	end_date: function(frm) {
+		update_expiry_date(frm, false);
+	},
+
 	refresh: function(frm) {
 		if (can_propose_participants(frm)) {
 			frm.add_custom_button(__('Propose Participants'), function() {
@@ -22,6 +35,35 @@ frappe.ui.form.on('QM Training Course', {
 		frappe.validated = false;
 	}
 });
+
+
+/**
+ * Propose the Expiry Date from the validity period of the QM Training Template.
+ * A manually entered Expiry Date is kept: only an empty date or the previous proposal is replaced.
+ */
+function update_expiry_date(frm, remember_only) {
+	if (frm.doc.docstatus !== 0 || !frm.doc.training_template || !frm.doc.date) {
+		return;
+	}
+	const previous_proposal = frm._proposed_expiry_date;
+	frappe.call({
+		method: 'microsynth.qms.doctype.qm_training_course.qm_training_course.get_default_expiry_date',
+		args: {
+			training_template: frm.doc.training_template,
+			date: frm.doc.date,
+			end_date: frm.doc.end_date || null
+		},
+		callback: function(response) {
+			const proposal = response.message || null;
+			frm._proposed_expiry_date = proposal;
+			const is_manual = frm.doc.expiry_date && frm.doc.expiry_date !== previous_proposal;
+			if (remember_only || !proposal || is_manual || frm.doc.expiry_date === proposal) {
+				return;
+			}
+			frm.set_value('expiry_date', proposal);
+		}
+	});
+}
 
 
 function can_propose_participants(frm) {

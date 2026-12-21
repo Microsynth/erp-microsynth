@@ -1,4 +1,5 @@
 {
+ "actions": [],
  "autoname": "naming_series:",
  "creation": "2026-10-09 13:19:26.558648",
  "doctype": "DocType",
@@ -8,6 +9,7 @@
   "naming_series",
   "scope",
   "int_ext",
+  "validity_months",
   "col_header",
   "topic",
   "internal_trainer",
@@ -75,10 +77,16 @@
    "fieldtype": "Text Editor",
    "in_standard_filter": 1,
    "label": "Training Content"
+  },
+  {
+   "fieldname": "validity_months",
+   "fieldtype": "Int",
+   "label": "Validity Period in months"
   }
  ],
- "modified": "2026-10-09 17:31:52.868768",
- "modified_by": "Administrator",
+ "links": [],
+ "modified": "2026-12-21 16:19:38.682576",
+ "modified_by": "jens.petermann@microsynth.ch",
  "module": "QMS",
  "name": "QM Training Template",
  "owner": "Administrator",
@@ -140,8 +148,10 @@
    "write": 1
   }
  ],
+ "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",
+ "states": [],
  "title_field": "topic",
  "track_changes": 1
 }

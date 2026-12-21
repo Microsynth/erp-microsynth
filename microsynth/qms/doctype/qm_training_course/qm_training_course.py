@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.core.doctype.communication.email import make
 from frappe.model.document import Document
-from frappe.utils import add_months, formatdate, get_url_to_form, getdate, nowdate
+from frappe.utils import add_months, cint, formatdate, get_url_to_form, getdate, nowdate
 
 from microsynth.qms.doctype.competency_assignment.competency_assignment import (
 	_get_passed_training_courses,
@@ -16,6 +16,11 @@ from microsynth.qms.doctype.competency_assignment.competency_assignment import (
 
 
 class QMTrainingCourse(Document):
+	def before_insert(self):
+		# Courses created without the form (e.g. via API) get the proposed expiry date as well.
+		if not self.expiry_date:
+			self.expiry_date = _get_default_expiry_date(self.training_template, self.date, self.end_date)
+
 	def before_submit(self):
 		if len(self.participants or []) == 0:
 			frappe.throw(_("Please add at least one participant before submitting."))
@@ -40,6 +45,28 @@ class QMTrainingCourse(Document):
 		}
 		for user in sorted(passed_users):
 			update_competency_assignments_for_trainee(user, self.doctype, self.name)
+
+
+def _get_default_expiry_date(training_template, date, end_date=None):
+	"""
+	Return the last training day (end_date, otherwise date) plus the validity period of the template,
+	or None if the template has no validity period (unique training that remains valid indefinitely).
+	"""
+	last_training_day = end_date or date
+	if not training_template or not last_training_day:
+		return None
+	validity_months = cint(frappe.db.get_value("QM Training Template", training_template, "validity_months"))
+	if validity_months <= 0:
+		return None
+	return add_months(getdate(last_training_day), validity_months)
+
+
+@frappe.whitelist()
+def get_default_expiry_date(training_template, date, end_date=None):
+	"""Return the proposed Expiry Date for the QM Training Course form (see _get_default_expiry_date)."""
+	if training_template and not frappe.has_permission("QM Training Template", "read", training_template):
+		raise frappe.PermissionError
+	return _get_default_expiry_date(training_template, date, end_date)
 
 
 def _is_missing_trainer(course):

@@ -11,6 +11,46 @@ from frappe import _dict
 from microsynth.qms.doctype.qm_training_course import qm_training_course
 
 
+class TestQMTrainingCourseDefaultExpiryDate(unittest.TestCase):
+	def setUp(self):
+		frappe_patch = patch.object(qm_training_course, "frappe", Mock())
+		frappe_patch.start()
+		self.addCleanup(frappe_patch.stop)
+
+	def expiry(self, validity_months, date="2026-03-15", end_date=None):
+		qm_training_course.frappe.db.get_value.return_value = validity_months
+		result = qm_training_course._get_default_expiry_date("QMTT-1", date, end_date)
+		return str(result) if result else result
+
+	def test_validity_period_is_added_to_training_date(self):
+		self.assertEqual(self.expiry(12), "2027-03-15")
+
+	def test_end_date_is_used_for_multi_day_trainings(self):
+		self.assertEqual(self.expiry(6, end_date="2026-03-17"), "2026-09-17")
+
+	def test_unique_training_has_no_expiry_date(self):
+		self.assertIsNone(self.expiry(None))
+		self.assertIsNone(self.expiry(0))
+
+	def test_insert_keeps_manually_entered_expiry_date(self):
+		course = _dict(training_template="QMTT-1", date="2026-03-15", end_date=None, expiry_date="2026-12-31")
+		qm_training_course.QMTrainingCourse.before_insert(course)
+		self.assertEqual(course.expiry_date, "2026-12-31")
+		qm_training_course.frappe.db.get_value.assert_not_called()
+
+	def test_insert_proposes_missing_expiry_date(self):
+		course = _dict(training_template="QMTT-1", date="2026-03-15", end_date=None, expiry_date=None)
+		qm_training_course.frappe.db.get_value.return_value = 12
+		qm_training_course.QMTrainingCourse.before_insert(course)
+		self.assertEqual(str(course.expiry_date), "2027-03-15")
+
+	def test_form_endpoint_requires_template_read_permission(self):
+		qm_training_course.frappe.has_permission.return_value = False
+		qm_training_course.frappe.PermissionError = PermissionError
+		with self.assertRaises(PermissionError):
+			qm_training_course.get_default_expiry_date.__wrapped__("QMTT-1", "2026-03-15")
+
+
 class TestQMTrainingCourseValidity(unittest.TestCase):
 	def setUp(self):
 		self.frappe = Mock()
