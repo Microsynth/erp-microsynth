@@ -279,10 +279,11 @@ function intracompany(frm) {
 }
 
 function add_deduction(account, cost_center, amount) {
-    var child = cur_frm.add_child('deductions');
+    let child = cur_frm.add_child('deductions');
     frappe.model.set_value(child.doctype, child.name, 'account', account);
     frappe.model.set_value(child.doctype, child.name, 'cost_center', cost_center);
     frappe.model.set_value(child.doctype, child.name, 'amount', amount);
+    cur_frm.refresh_field("deductions");
 }
 
 function round_currency(value) {
