@@ -361,7 +361,7 @@ function allocate_avis(frm) {
                         'options': "Sales Invoice",
                         'in_list_view': 1,
                         'reqd': 1,
-                        'change': function() {
+                        'onchange': function() {
                             if (this.get_value()) {
                                 var customer = this.grid_row.on_grid_fields_dict.customer;
                                 var customer_name = this.grid_row.on_grid_fields_dict.customer_name;
@@ -381,7 +381,9 @@ function allocate_avis(frm) {
                                         currency.set_value(sinv.currency);
                                         outstanding_amount.set_value(sinv.outstanding_amount);
                                         
-                                        recalc_allocation(d);
+                                        setTimeout(() => {
+                                            recalc_allocation(d);
+                                        }, 100);
                                     }
                                 });
                             }
@@ -447,7 +449,7 @@ function allocate_avis(frm) {
             },
             {
                 'fieldname': 'allocated', 
-                'fieldtype': 'Data',
+                'fieldtype': 'HTML',
                 'label': __('Allocated'),
                 'default': 0,
                 'read_only': 1
@@ -513,14 +515,14 @@ function allocate_avis(frm) {
 
 function recalc_allocation(d) {
     let sum = 0;
-    for (let i = 0; i < d.fields[4].data.length; i++) {
-        sum += (d.fields[4].data[i].outstanding_amount || 0);
+    for (let i = 0; i < d.fields_dict.invoices.grid.grid_rows.length; i++) {
+        sum += (d.fields_dict.invoices.grid.grid_rows[i].doc.outstanding_amount || 0);
     }
     let color = "black";
     if (sum.toFixed(2) != (d.fields_dict.camt_amount.value || 0).toFixed(2)) {
         color = "red";
     }
-    d.set_value("allocated", "<span style='color: " + color + "; '>" + sum.toLocaleString("de-ch", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + "</span>");
+    d.set_value("allocated", "<span style='color: " + color + "; '>" + d.fields_dict.currency.value + " " +sum.toLocaleString("de-ch", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + "</span>");
     return sum
 }
 
