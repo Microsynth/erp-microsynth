@@ -32,6 +32,7 @@ class AbacusExportFileAddition(Document):
             WHERE
                 `tabGL Entry`.`posting_date` BETWEEN '{start_date}' AND '{end_date}'
                 AND `tabGL Entry`.`docstatus` = 1
+                AND `tabGL Entry`.`is_cancelled` = 0
                 AND `tabGL Entry`.`company` = '{company}'
                 AND `tabGL Entry`.`account` IN ({accounts})
                 AND `tabGL Entry`.`voucher_type` IN ("Payment Entry", "Journal Entry")
